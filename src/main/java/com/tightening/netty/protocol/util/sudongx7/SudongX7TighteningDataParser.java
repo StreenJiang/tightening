@@ -42,7 +42,9 @@ public final class SudongX7TighteningDataParser {
         buf.getShort();                                // remaining
         buf.get();                                     // screwCount
         int status = buf.get();                        // 01=OK, 04=CCW, other=NG
-        dto.setTighteningStatus(mapStatus(status));
+        TighteningStatus ts = toTighteningStatus(status);
+        dto.setTighteningStatus(ts.getCode());
+        dto.setTighteningStatusName(ts.name());
 
         buf.get();                                     // errorReport (no DTO field)
         buf.get();                                     // temperature
@@ -72,11 +74,10 @@ public final class SudongX7TighteningDataParser {
         return dto;
     }
 
-    private static Integer mapStatus(int raw) {
+    private static TighteningStatus toTighteningStatus(int raw) {
         return switch (raw) {
-            case 1 -> TighteningStatus.OK.getCode();
-            case 4 -> TighteningStatus.NG.getCode();
-            default -> TighteningStatus.NG.getCode();
+            case 1 -> TighteningStatus.OK;
+            default -> TighteningStatus.NG;
         };
     }
 }

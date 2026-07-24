@@ -2,6 +2,7 @@ package com.tightening.netty.protocol.util.atlas;
 
 import com.tightening.constant.AtlasAngleStatus;
 import com.tightening.constant.AtlasTorqueStatus;
+import com.tightening.constant.TighteningStatus;
 import com.tightening.constant.atlas.AtlasExtraDataKeys;
 import com.tightening.dto.TighteningDataDTO;
 import com.tightening.util.JsonUtils;
@@ -47,9 +48,9 @@ public final class AtlasTighteningDataParser {
         d.setParameterSet(parseInt(data, 91, 3));
         d.setBatchSize(parseInt(data, 96, 4));
         d.setBatchCounter(parseInt(data, 102, 4));
-        d.setTighteningStatus(parseInt(data, 108, 1));
-        d.setTorqueStatus(parseTorqueStatus(data, 111));
-        d.setAngleStatus(parseAngleStatus(data, 114));
+        setTighteningStatus(d, data, 108);
+        setTorqueStatus(d, data, 111);
+        setAngleStatus(d, data, 114);
         d.setTorqueMinLimit(parseTorque(data, 117));
         d.setTorqueMaxLimit(parseTorque(data, 125));
         d.setTorqueFinalTarget(parseTorque(data, 133));
@@ -75,11 +76,11 @@ public final class AtlasTighteningDataParser {
         d.setParameterSet(parseInt(data, 91, 3));
         d.setBatchSize(parseInt(data, 109, 4));
         d.setBatchCounter(parseInt(data, 115, 4));
-        d.setTighteningStatus(parseInt(data, 121, 1));
+        setTighteningStatus(d, data, 121);
         d.setBatchStatus(parseInt(data, 124, 1));
-        d.setTorqueStatus(parseTorqueStatus(data, 127));
-        d.setAngleStatus(parseAngleStatus(data, 130));
-        d.setRundownAngleStatus(parseInt(data, 133, 1));
+        setTorqueStatus(d, data, 127);
+        setAngleStatus(d, data, 130);
+        setRundownAngleStatus(d, data, 133);
         d.setTorqueMinLimit(parseTorque(data, 160));
         d.setTorqueMaxLimit(parseTorque(data, 168));
         d.setTorqueFinalTarget(parseTorque(data, 176));
@@ -207,9 +208,9 @@ public final class AtlasTighteningDataParser {
         d.setBatchSize(parseInt(data, 51, 4));
         d.setBatchCounter(parseInt(data, 55, 4));
         d.setBatchStatus(parseInt(data, 59, 1));
-        d.setTighteningStatus(parseInt(data, 60, 1));
-        d.setTorqueStatus(parseTorqueStatus(data, 61));
-        d.setAngleStatus(parseAngleStatus(data, 62));
+        setTighteningStatus(d, data, 60);
+        setTorqueStatus(d, data, 61);
+        setAngleStatus(d, data, 62);
         d.setTorque(parseTorque(data, 63));
         d.setAngle(parseInt(data, 69, 5));
         d.setTimestamp(parseString(data, 74, 19));
@@ -265,14 +266,31 @@ public final class AtlasTighteningDataParser {
         return parseInt(data, protocolByte, 6) / 100.0;
     }
 
-    private static int parseTorqueStatus(byte[] data, int protocolByte) {
-        return AtlasTorqueStatus.fromCode(parseInt(data, protocolByte, 1))
-                .orElse(AtlasTorqueStatus.LOW).getCode();
+    private static void setTorqueStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
+        AtlasTorqueStatus status = AtlasTorqueStatus.fromCode(parseInt(data, protocolByte, 1))
+                .orElse(AtlasTorqueStatus.LOW);
+        d.setTorqueStatus(status.getCode());
+        d.setTorqueStatusName(status.name());
     }
 
-    private static int parseAngleStatus(byte[] data, int protocolByte) {
-        return AtlasAngleStatus.fromCode(parseInt(data, protocolByte, 1))
-                .orElse(AtlasAngleStatus.LOW).getCode();
+    private static void setAngleStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
+        AtlasAngleStatus status = AtlasAngleStatus.fromCode(parseInt(data, protocolByte, 1))
+                .orElse(AtlasAngleStatus.LOW);
+        d.setAngleStatus(status.getCode());
+        d.setAngleStatusName(status.name());
+    }
+
+    private static void setRundownAngleStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
+        AtlasAngleStatus status = AtlasAngleStatus.fromCode(parseInt(data, protocolByte, 1))
+                .orElse(AtlasAngleStatus.LOW);
+        d.setRundownAngleStatus(status.getCode());
+        d.setRundownAngleStatusName(status.name());
+    }
+
+    private static void setTighteningStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
+        int code = parseInt(data, protocolByte, 1);
+        d.setTighteningStatus(code);
+        TighteningStatus.fromCode(code).ifPresent(s -> d.setTighteningStatusName(s.name()));
     }
 
     @SuppressWarnings("unchecked")

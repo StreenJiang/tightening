@@ -24,10 +24,14 @@ public class TighteningDataDTO extends BaseDTO {
 
     private long tighteningId;
     private int tighteningStatus;
+    private String tighteningStatusName;
     private int resultType;
     private int torqueStatus;
+    private String torqueStatusName;
     private int angleStatus;
+    private String angleStatusName;
     private int rundownAngleStatus;
+    private String rundownAngleStatusName;
     private int torqueValuesUnit;
 
     private double torqueMinLimit;

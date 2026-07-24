@@ -54,8 +54,9 @@ public class StandardExcelExporter implements Exporter {
                         "id", "deleted", "creatorId", "modifierId", "createTime", "modifyTime",
                         "taskRecordId", "workstationName", "toolName", "toolTypeName", "productSideName",
                         "boltSerialNum", "armLocation", "parameterSet", "parameterSetName",
-                        "tighteningId", "tighteningStatus", "resultType", "torqueStatus", "angleStatus",
-                        "rundownAngleStatus", "torqueValuesUnit",
+                        "tighteningId", "tighteningStatus", "tighteningStatusName", "resultType",
+                        "torqueStatus", "torqueStatusName", "angleStatus", "angleStatusName",
+                        "rundownAngleStatus", "rundownAngleStatusName", "torqueValuesUnit",
                         "torqueMinLimit", "torqueMaxLimit", "torqueFinalTarget", "torque",
                         "angleMinLimit", "angleMaxLimit", "angleFinalTarget", "angle",
                         "rundownAngleMinLimit", "rundownAngleMaxLimit", "rundownAngle",
@@ -91,10 +92,14 @@ public class StandardExcelExporter implements Exporter {
                     setCell(row, c++, data.getParameterSetName());
                     setCell(row, c++, data.getTighteningId());
                     setCell(row, c++, data.getTighteningStatus());
+                    setCell(row, c++, data.getTighteningStatusName());
                     setCell(row, c++, data.getResultType());
                     setCell(row, c++, data.getTorqueStatus());
+                    setCell(row, c++, data.getTorqueStatusName());
                     setCell(row, c++, data.getAngleStatus());
+                    setCell(row, c++, data.getAngleStatusName());
                     setCell(row, c++, data.getRundownAngleStatus());
+                    setCell(row, c++, data.getRundownAngleStatusName());
                     setCell(row, c++, data.getTorqueValuesUnit());
                     setCell(row, c++, data.getTorqueMinLimit());
                     setCell(row, c++, data.getTorqueMaxLimit());

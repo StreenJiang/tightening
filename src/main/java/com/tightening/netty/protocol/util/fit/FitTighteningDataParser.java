@@ -30,15 +30,15 @@ public final class FitTighteningDataParser {
         log.debug("tighteningId=" + tighteningId);
         offset += 4;
 
-        if (data[offset] == 1) {
-            tighteningData.setTighteningStatus(TighteningStatus.OK.getCode());
-            tighteningData.setTorqueStatus(FitTorqueStatus.OK.getCode());
-            tighteningData.setAngleStatus(FitAngleStatus.OK.getCode());
-        } else {
-            tighteningData.setTighteningStatus(TighteningStatus.NG.getCode());
-            tighteningData.setTorqueStatus(FitTorqueStatus.NG.getCode());
-            tighteningData.setAngleStatus(FitAngleStatus.NG.getCode());
-        }
+        TighteningStatus ts = data[offset] == 1 ? TighteningStatus.OK : TighteningStatus.NG;
+        FitTorqueStatus fts = data[offset] == 1 ? FitTorqueStatus.OK : FitTorqueStatus.NG;
+        FitAngleStatus fas = data[offset] == 1 ? FitAngleStatus.OK : FitAngleStatus.NG;
+        tighteningData.setTighteningStatus(ts.getCode());
+        tighteningData.setTighteningStatusName(ts.name());
+        tighteningData.setTorqueStatus(fts.getCode());
+        tighteningData.setTorqueStatusName(fts.name());
+        tighteningData.setAngleStatus(fas.getCode());
+        tighteningData.setAngleStatusName(fas.name());
         log.debug("tightening_status=" + tighteningData.getTighteningStatus());
         offset += 1;
 

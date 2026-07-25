@@ -4,6 +4,7 @@ import com.tightening.constant.BarCodeRuleType;
 import com.tightening.constant.Stage;
 import com.tightening.constant.SubState;
 import com.tightening.entity.BarCodeMatchingRule;
+import com.tightening.i18n.BusinessException;
 import com.tightening.lifecycle.TaskContext;
 import com.tightening.service.BarCodeMatchingRuleService;
 import com.tightening.util.BarcodeMatcher;
@@ -37,13 +38,13 @@ public class PartsBarCodeMatching implements TriggerCapability {
         String code = ctx.getPartsCode();
         if (code == null || code.isEmpty()) {
             log.warn("MATERIAL_BARCODE rule configured but no partsCode provided");
-            return CapabilityResult.Fail;
+            throw BusinessException.of("barcode.material_code_required");
         }
 
         boolean matched = rules.stream().anyMatch(r -> BarcodeMatcher.matches(r, code));
         if (!matched) {
             log.warn("Parts code '{}' does not match any rule", code);
-            return CapabilityResult.Fail;
+            throw BusinessException.of("barcode.material_not_matched");
         }
 
         return CapabilityResult.Pass;

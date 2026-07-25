@@ -162,7 +162,7 @@ public class LifecycleEngine {
         startNormalLifecycle(ctx);
     }
 
-    private CapabilityResult executeTriggerPipeline(TaskContext ctx) {
+    CapabilityResult executeTriggerPipeline(TaskContext ctx) {
         for (TriggerCapability cap : triggerCaps) {
             if (!cap.precondition(ctx)) continue;
             try {
@@ -172,6 +172,8 @@ public class LifecycleEngine {
                     case Fail -> { return CapabilityResult.Fail; }
                     case Interrupt -> { return CapabilityResult.Interrupt; }
                 }
+            } catch (BusinessException e) {
+                throw e;
             } catch (Exception e) {
                 ErrorAction action = cap.onError(ctx, e);
                 log.error("Trigger capability {} error: {}", cap.id(), e.getMessage());

@@ -6,6 +6,7 @@ import com.tightening.constant.SubState;
 import com.tightening.entity.BarCodeMatchingRule;
 import com.tightening.entity.ProductTask;
 import com.tightening.lifecycle.TaskContext;
+import com.tightening.i18n.BusinessException;
 import com.tightening.service.BarCodeMatchingRuleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,7 @@ import java.util.List;
 
 import static com.tightening.lifecycle.capability.CapabilityResult.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,7 +50,7 @@ class ProductBarCodeCheckTest {
     }
 
     @Test
-    @DisplayName("有规则 + productCode 为空 → Fail")
+    @DisplayName("有规则 + productCode 为空 → 抛 BusinessException")
     void rulePresentNoCode() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
@@ -58,7 +60,9 @@ class ProductBarCodeCheckTest {
                         .setRuleType(BarCodeRuleType.PRODUCT_TRACE.getCode())
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"ABC\"}]")));
 
-        assertThat(cap.execute(ctx)).isEqualTo(Fail);
+        assertThatThrownBy(() -> cap.execute(ctx))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo("barcode.product_code_required");
     }
 
     @Test
@@ -76,7 +80,7 @@ class ProductBarCodeCheckTest {
     }
 
     @Test
-    @DisplayName("有规则 + 不匹配 → Fail")
+    @DisplayName("有规则 + 不匹配 → 抛 BusinessException")
     void ruleNoMatch() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
@@ -86,6 +90,8 @@ class ProductBarCodeCheckTest {
                         .setRuleType(BarCodeRuleType.PRODUCT_TRACE.getCode())
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"ABC\"}]")));
 
-        assertThat(cap.execute(ctx)).isEqualTo(Fail);
+        assertThatThrownBy(() -> cap.execute(ctx))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo("barcode.product_not_matched");
     }
 }

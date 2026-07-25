@@ -14,8 +14,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
+import com.tightening.i18n.BusinessException;
+
 import static com.tightening.lifecycle.capability.CapabilityResult.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,7 +47,7 @@ class PartsBarCodeMatchingTest {
     }
 
     @Test
-    @DisplayName("有规则 + partsCode 为空 → Fail")
+    @DisplayName("有规则 + partsCode 为空 → 抛 BusinessException")
     void rulePresentNoCode() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
@@ -54,7 +57,9 @@ class PartsBarCodeMatchingTest {
                         .setRuleType(BarCodeRuleType.MATERIAL_BARCODE.getCode())
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"MAT\"}]")));
 
-        assertThat(cap.execute(ctx)).isEqualTo(Fail);
+        assertThatThrownBy(() -> cap.execute(ctx))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo("barcode.material_code_required");
     }
 
     @Test

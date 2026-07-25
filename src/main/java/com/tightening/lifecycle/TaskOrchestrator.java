@@ -105,6 +105,12 @@ public class TaskOrchestrator {
             log.warn("Concurrent trigger for task {}, rejected", taskId);
             return null;
         }
+        try {
+            engine.executeTriggerPipeline(engine.getContext());
+        } catch (Exception e) {
+            cleanup(taskId);
+            throw e;
+        }
         engine.start(engine.getContext());
         engine.postMessage(new InboundCommand.TriggerRequest(productCode, partsCode));
         log.info("Task {} trigger posted", taskId);

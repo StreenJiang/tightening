@@ -2,6 +2,7 @@ package com.tightening.controller;
 
 import com.tightening.constant.DeviceType;
 import com.tightening.device.DeviceManager;
+import com.tightening.dto.ApiResponse;
 import com.tightening.entity.Device;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,7 @@ public class LoginController {
     private DeviceManager deviceManager;
 
     @PostMapping()
-    public ResponseEntity<Void> userLogin() {
+    public ResponseEntity<ApiResponse<String>> userLogin() {
         Device d1 = new Device();
         d1.setId(1L);
         d1.setType(DeviceType.FIT_FTC6.getId());
@@ -27,6 +28,6 @@ public class LoginController {
                              {"ip":"172.17.10.10","port":5000}
                              """);
         deviceManager.userLoggedIn(List.of(d1));
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok(ApiResponse.ok());
     }
 }

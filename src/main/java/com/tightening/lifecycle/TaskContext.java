@@ -11,6 +11,7 @@ import com.tightening.device.contract.ISetterSelector;
 import com.tightening.device.contract.ITool;
 import com.tightening.entity.*;
 import com.tightening.judgment.JudgmentResult;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
@@ -78,6 +79,13 @@ public class TaskContext {
     // ═══ 崩溃恢复 ═══
 
     @Builder.Default @Setter private ContextCheckpoint checkpoint = null;
+
+    /** 创建引擎时的请求 locale，用于 SSE 错误消息国际化，null 时回退到中文 */
+    @Builder.Default @Setter @Getter(AccessLevel.NONE) private Locale locale = null;
+
+    public Locale getEffectiveLocale() {
+        return locale != null ? locale : Locale.SIMPLIFIED_CHINESE;
+    }
 
     // ═══ 便捷方法 ═══
 

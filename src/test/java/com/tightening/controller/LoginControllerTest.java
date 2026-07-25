@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 
 import com.tightening.constant.DeviceType;
 import com.tightening.device.DeviceManager;
+import com.tightening.dto.ApiResponse;
 import com.tightening.entity.Device;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class LoginControllerTest {
 
     @Test
     void shouldReturnOkAndCallUserLoggedIn() {
-        ResponseEntity<Void> response = loginController.userLogin();
+        ResponseEntity<ApiResponse<String>> response = loginController.userLogin();
 
         verify(deviceManager).userLoggedIn(deviceListCaptor.capture());
         List<Device> devices = deviceListCaptor.getValue();
@@ -42,6 +43,8 @@ class LoginControllerTest {
         assertThat(device.getDetail()).contains("\"ip\"", "\"port\"");
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).isNull();
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo(200);
+        assertThat(response.getBody().data()).isNull();
     }
 }

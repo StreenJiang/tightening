@@ -9,6 +9,7 @@ import com.tightening.device.contract.ITool;
 import com.tightening.dto.TighteningDataDTO;
 import com.tightening.entity.TaskRecord;
 import com.tightening.i18n.BusinessException;
+import com.tightening.i18n.Messages;
 
 import com.tightening.lifecycle.capability.Capability;
 import com.tightening.lifecycle.capability.CapabilityResult;
@@ -142,7 +143,7 @@ public class LifecycleEngine {
         CapabilityResult triggerResult = executeTriggerPipeline(ctx);
         if (triggerResult == CapabilityResult.Fail) {
             log.warn("Trigger pipeline failed");
-            faultPipeline("Trigger validation failed");
+            faultPipeline(resolveMsg("task.trigger_validation_failed"));
             shutdown();
             return;
         }
@@ -275,7 +276,8 @@ public class LifecycleEngine {
     private void advancePipeline() {
         if (context == null) return;
         if (context.isInterruptRequested()) {
-            postMessage(new EngineInternal.Faulted("Interrupted: " + context.getInterruptReason()));
+            postMessage(new EngineInternal.Faulted(
+                    resolveMsg("task.interrupted", context.getInterruptReason())));
             return;
         }
 
@@ -298,7 +300,8 @@ public class LifecycleEngine {
                     case Fail -> { handleStageFailure(cap); return; }
                     case Skip -> log.debug("Capability {} skipped", cap.id());
                     case Interrupt -> {
-                        postMessage(new EngineInternal.Faulted("Interrupted by: " + cap.id()));
+                        postMessage(new EngineInternal.Faulted(
+                                resolveMsg("capability.interrupted", cap.id())));
                         return;
                     }
                 }
@@ -317,7 +320,8 @@ public class LifecycleEngine {
                         return;
                     }
                     case INTERRUPT -> {
-                        postMessage(new EngineInternal.Faulted("Interrupted by error in: " + cap.id()));
+                        postMessage(new EngineInternal.Faulted(
+                                resolveMsg("capability.interrupted", cap.id())));
                         return;
                     }
                 }
@@ -389,6 +393,18 @@ public class LifecycleEngine {
         if (onFaulted != null) onFaulted.accept(reason);
     }
 
+    private String resolveMsg(String errorCode, Object... args) {
+        Locale locale = context != null ? context.getEffectiveLocale() : java.util.Locale.SIMPLIFIED_CHINESE;
+        return Messages.get(locale, errorCode, args);
+    }
+
+    private String resolveMsg(Throwable t) {
+        if (t instanceof BusinessException be) {
+            return resolveMsg(be.getErrorCode(), be.getArgs());
+        }
+        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+    }
+
     private void firePipelineEvents(Stage stage, SubState subState) {
         if (pipelineEventListener == null || context == null) return;
 
@@ -435,7 +451,7 @@ public class LifecycleEngine {
                 BusinessException.toErrorString("capability.failed", failedCap.id()));
         }
         saveCheckpoint("StageFailure:" + failedCap.id());
-        faultPipeline("Capability failed: " + failedCap.id());
+        faultPipeline(resolveMsg("capability.failed", failedCap.id()));
         shutdown();
     }
 
@@ -458,7 +474,7 @@ public class LifecycleEngine {
         } catch (Exception cpEx) {
             log.error("Failed to save checkpoint", cpEx);
         }
-        boolean accepted = inbox.offer(new EngineInternal.Faulted(e.getMessage()));
+        boolean accepted = inbox.offer(new EngineInternal.Faulted(resolveMsg(e)));
         if (!accepted) {
             log.error("Faulted message dropped (inbox full) — engine may hang: {}", e.getMessage());
         }
@@ -518,7 +534,7 @@ public class LifecycleEngine {
             }
             try { saveCheckpoint("Uncaught:" + throwable.getClass().getSimpleName()); }
             catch (Exception ex) { log.error("Failed to save checkpoint", ex); }
-            if (onFaulted != null) onFaulted.accept(throwable.getMessage());
+            if (onFaulted != null) onFaulted.accept(resolveMsg(throwable));
             shutdown();
         });
         actorThread.start();

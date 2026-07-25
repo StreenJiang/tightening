@@ -19,6 +19,7 @@ import com.tightening.service.TaskRecordService;
 import com.tightening.service.TighteningDataService;
 import com.tightening.service.SseService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -63,6 +64,7 @@ public class LifecycleEngineFactory {
             .productCode(productCode)
             .partsCodes(partsCodes)
             .boltBarcodeRuleIds(barcodeMap)
+            .locale(LocaleContextHolder.getLocale())
             .build();
 
         PipelineDefinition pipeline = PipelineDefinition.createDefault();

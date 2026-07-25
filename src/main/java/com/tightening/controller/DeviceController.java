@@ -5,9 +5,12 @@ import com.tightening.device.DeviceManager;
 import com.tightening.device.handler.DeviceHandler;
 import com.tightening.device.handler.ToolHandler;
 import com.tightening.dto.ApiResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
+import java.util.concurrent.CompletableFuture;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.async.DeferredResult;
 
+@Slf4j
 @RestController
 @RequestMapping("api/devices")
 public class DeviceController {
@@ -30,11 +34,8 @@ public class DeviceController {
         DeferredResult<ResponseEntity<ApiResponse<Boolean>>> deferredResult = newDeferredResult();
 
         if (handler instanceof ToolHandler toolHandler) {
-            toolHandler.unlock(deviceId)
-                    .thenApply(result -> ResponseEntity.ok(ApiResponse.ok(result)))
-                    .exceptionally(ex -> ResponseEntity.ok(
-                            ApiResponse.fail("device.cmd.unlock_failed")))
-                    .thenAccept(deferredResult::setResult);
+            chainToDeferred(toolHandler.unlock(deviceId), deferredResult, deviceId,
+                    "Unlock", "device.cmd.unlock_failed");
             return deferredResult;
         }
 
@@ -48,11 +49,8 @@ public class DeviceController {
         DeferredResult<ResponseEntity<ApiResponse<Boolean>>> deferredResult = newDeferredResult();
 
         if (handler instanceof ToolHandler toolHandler) {
-            toolHandler.lock(deviceId)
-                    .thenApply(result -> ResponseEntity.ok(ApiResponse.ok(result)))
-                    .exceptionally(ex -> ResponseEntity.ok(
-                            ApiResponse.fail("device.cmd.lock_failed")))
-                    .thenAccept(deferredResult::setResult);
+            chainToDeferred(toolHandler.lock(deviceId), deferredResult, deviceId,
+                    "Lock", "device.cmd.lock_failed");
             return deferredResult;
         }
 
@@ -77,16 +75,24 @@ public class DeviceController {
         DeferredResult<ResponseEntity<ApiResponse<Boolean>>> deferredResult = newDeferredResult();
 
         if (handler instanceof ToolHandler toolHandler) {
-            toolHandler.sendPSetOp(deviceId, pSet)
-                    .thenApply(result -> ResponseEntity.ok(ApiResponse.ok(result)))
-                    .exceptionally(ex -> ResponseEntity.ok(
-                            ApiResponse.fail("device.cmd.pset_failed")))
-                    .thenAccept(deferredResult::setResult);
+            chainToDeferred(toolHandler.sendPSetOp(deviceId, pSet), deferredResult, deviceId,
+                    "PSet switch", "device.cmd.pset_failed");
             return deferredResult;
         }
 
         deferredResult.setResult(ResponseEntity.ok(ApiResponse.ok(false)));
         return deferredResult;
+    }
+
+    private void chainToDeferred(CompletableFuture<Boolean> future,
+                                  DeferredResult<ResponseEntity<ApiResponse<Boolean>>> dr,
+                                  long deviceId, String action, String errorCode) {
+        future.thenApply(result -> ResponseEntity.ok(ApiResponse.ok(result)))
+                .exceptionally(ex -> {
+                    log.warn("{} failed for device {}: {}", action, deviceId, ex.getMessage());
+                    return ResponseEntity.ok(ApiResponse.fail(errorCode));
+                })
+                .thenAccept(dr::setResult);
     }
 
     private DeferredResult<ResponseEntity<ApiResponse<Boolean>>> newDeferredResult() {

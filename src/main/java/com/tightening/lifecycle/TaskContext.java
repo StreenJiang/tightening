@@ -33,6 +33,7 @@ public class TaskContext {
     @Builder.Default @Setter private volatile Stage currentStage = Stage.VALIDATION;
     @Builder.Default @Setter private volatile SubState currentSubState = SubState.IDLE;
     @Builder.Default @Setter private BoltState[] boltStates = new BoltState[0];
+    @Builder.Default @Setter private String[] boltPartsCodes = new String[0];
     @Builder.Default @Setter private volatile int currentBoltIndex = 0;
     @Builder.Default @Setter private int currentSideIndex = 0;
     @Builder.Default @Setter private volatile TaskRecord taskRecord = null;
@@ -98,5 +99,22 @@ public class TaskContext {
     public boolean allBoltsCompleted() {
         return boltStates != null && Arrays.stream(boltStates)
             .allMatch(s -> s == BoltState.JUDGED_OK || s == BoltState.JUDGED_NG);
+    }
+
+    public void addPartsCode(String partsCode) {
+        if (partsCodes == null) {
+            partsCodes = new ArrayList<>();
+        }
+        partsCodes.add(partsCode);
+    }
+
+    public void setPartsCodeForCurrentBolt(String code) {
+        if (isValidBoltIndex()) {
+            boltPartsCodes[currentBoltIndex] = code;
+        }
+    }
+
+    private boolean isValidBoltIndex() {
+        return boltPartsCodes != null && currentBoltIndex >= 0 && currentBoltIndex < boltPartsCodes.length;
     }
 }

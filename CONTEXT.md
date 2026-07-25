@@ -63,7 +63,7 @@ _Avoid_: 任务记录、执行日志
 _Avoid_: 条码、VIN、序列号
 
 **MaterialCode（物料码）**:
-物料的标识字符串，用于追溯装配过程中使用的零部件批次。区别于 ProductCode 的产品级追溯，MaterialCode 是零部件级。
+物料的标识字符串，用于追溯装配过程中使用的零部件批次。区别于 ProductCode 的产品级追溯，MaterialCode 是零部件级。分为两类：任务级物料码（通过 `validate-parts-barcode` 校验，追加到 TaskContext.partsCodes，trigger pipeline 中统一校验）和螺栓级物料码（通过 `validate-bolt-barcode` 校验，存入当前螺栓的 boltPartsCodes，运行时 BoltBarCodeCheck 消费）。
 _Avoid_: 零件码、部件码
 
 **BarCodeMatchingRule（条码匹配规则）**:
@@ -224,7 +224,7 @@ _Avoid_: 跳点、直通
 _Avoid_: 插件、模块、步骤
 
 **TriggerCapability（触发能力单元）**:
-Capability 的子类型（`TriggerCapability extends Capability`），属于 pre-VALIDATION 触发管道，不注册到 4 阶段 `PipelineDefinition` 中。由 `LifecycleEngineFactory` 作为独立列表注入引擎，在 `TriggerRequest` 到达时由 `executeTriggerPipeline()` 执行。当前实现：ProductBarCodeCheck、PartsBarCodeMatching、SkipScrewCheck。
+Capability 的子类型（`TriggerCapability extends Capability`），属于 pre-VALIDATION 触发管道，不注册到 4 阶段 `PipelineDefinition` 中。由 `LifecycleEngineFactory` 作为独立列表注入引擎。`handleTriggerRequest` 先做前端回传码与 context 已存码的等值对比，通过后再由 `executeTriggerPipeline()` 驱动 TriggerCapability 链做规则校验保底。当前实现：ProductBarCodeCheck、PartsBarCodeMatching、SkipScrewCheck。
 _Avoid_: 触发检查、前置校验 Capability
 
 **Pipeline（管道）**:
@@ -268,15 +268,15 @@ _Avoid_: 导出队列表、异步任务表
 _Avoid_: 判定器、结果解释器
 
 **Task Activation（任务激活）**:
-统一入口 `POST /api/task-lifecycle/trigger`，接收 productCode 和 partsCode。激活流程内部根据 Task 配置判定：配置了需要但未提供 → Interrupt。前端根据返回决定下一步。条码来源（扫码枪/手动输入/PLC）是前端的事，后端不区分。激活触发者始终是前端（即使 self-loop 场景也是前端根据配置自动调用），后端不做自动重启。
+分三步激活。产品码校验（`validate-product-barcode`）：规则校验产品码 → 通过则创建引擎（不启动），重扫时覆盖旧引擎。物料码校验（`validate-parts-barcode`）：引擎须已存在，逐条校验物料码并增量追加到 context。触发（`trigger`）：等值对比前端回传码与 context 已存码，通过后启动引擎 actor 线程，进入 trigger pipeline 规则校验保底。条码来源（扫码枪/手动输入/PLC）是前端的事，后端不区分。
 _Avoid_: 激活信号、启动事件
 
 **Trigger Pipeline（触发管道）**:
-引擎 pre-VALIDATION 的独立管道，由 `executeTriggerPipeline()` 驱动 TriggerCapability 链（ProductBarCodeCheck → PartsBarCodeMatching → CheckInspection → SkipScrewCheck）。条码校验由 TriggerCapability 直接查询规则后判定。
+引擎 pre-VALIDATION 的独立管道。`handleTriggerRequest` 先做等值对比（前端回传码 vs context 已存码），通过后由 `executeTriggerPipeline()` 驱动 TriggerCapability 链做规则校验保底（ProductBarCodeCheck → PartsBarCodeMatching → SkipScrewCheck）。
 _Avoid_: 激活检查、前置校验、CheckCanActivate
 
 **TaskOrchestrator（任务编排器）**:
-引擎生命周期的单一入口。负责创建引擎实例（通过 LifecycleEngineFactory）、持有活跃引擎引用。通过 @EventListener 监听 TighteningDataReceivedEvent 将拧紧数据路由到正确引擎的 inbox。引擎完成后通过回调清理引擎引用。与 DeviceRegistry 无直接耦合——双方通过 Spring 事件通信。
+引擎生命周期的协调器。负责创建（`createEngine`，不启动 actor）和启动（`startEngine`，启动 actor + 投递 TriggerRequest）引擎实例、持有活跃引擎引用。通过 @EventListener 监听 TighteningDataReceivedEvent 将拧紧数据路由到正确引擎的 inbox。引擎完成后通过回调清理引擎引用。与 DeviceRegistry 无直接耦合——双方通过 Spring 事件通信。
 _Avoid_: 任务管理器、流程控制器
 
 **LocalSettings / settings.yml（本地化配置）**:

@@ -70,8 +70,9 @@ public class TaskOrchestrator {
 
     // === 触发阶段入口 ===
 
-    public LifecycleEngine trigger(ProductTask task, List<ProductBolt> bolts,
-                                    String productCode, List<String> partsCodes) {
+    /** 创建引擎但不启动（注册回调，放入 activeEngines）。已存在则返回 null。 */
+    public LifecycleEngine createEngine(ProductTask task, List<ProductBolt> bolts,
+                                         String productCode, List<String> partsCodes) {
         Long taskId = task.getId();
         if (activeEngines.containsKey(taskId)) {
             log.warn("Task {} already active", taskId);
@@ -102,18 +103,30 @@ public class TaskOrchestrator {
         LifecycleEngine prev = activeEngines.putIfAbsent(taskId, engine);
         if (prev != null) {
             engine.shutdown();
-            log.warn("Concurrent trigger for task {}, rejected", taskId);
+            log.warn("Concurrent create for task {}, rejected", taskId);
             return null;
         }
-        try {
-            engine.executeTriggerPipeline(engine.getContext());
-        } catch (Exception e) {
-            cleanup(taskId);
-            throw e;
+        return engine;
+    }
+
+    /** 启动已创建的引擎 → 启动 actor → 发送 TriggerRequest。 */
+    public void startEngine(Long taskId, String productCode, List<String> partsCodes) {
+        LifecycleEngine engine = activeEngines.get(taskId);
+        if (engine == null) {
+            throw new IllegalStateException("No engine for task " + taskId);
         }
         engine.start(engine.getContext());
         engine.postMessage(new InboundCommand.TriggerRequest(productCode, partsCodes));
         log.info("Task {} trigger posted", taskId);
+    }
+
+    public LifecycleEngine trigger(ProductTask task, List<ProductBolt> bolts,
+                                    String productCode, List<String> partsCodes) {
+        LifecycleEngine engine = createEngine(task, bolts, productCode, partsCodes);
+        if (engine == null) {
+            return null;
+        }
+        startEngine(task.getId(), productCode, partsCodes);
         return engine;
     }
 
@@ -122,6 +135,15 @@ public class TaskOrchestrator {
     private void cleanup(Long taskId) {
         activeEngines.remove(taskId);
         deviceToTaskId.values().removeIf(v -> v.equals(taskId));
+    }
+
+    /** 关闭并移除已有引擎（用于产品码重扫场景：先废弃旧 engine，再创建新的）。 */
+    public void resetEngine(Long taskId) {
+        LifecycleEngine engine = activeEngines.get(taskId);
+        if (engine != null) {
+            engine.shutdown();
+            cleanup(taskId);
+        }
     }
 
     public Optional<LifecycleEngine> getActiveEngine(Long taskId) {

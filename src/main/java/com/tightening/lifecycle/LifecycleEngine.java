@@ -44,6 +44,7 @@ public class LifecycleEngine {
     private final List<PersistentMonitor> monitors;
 
     private volatile boolean alive = false;
+    private volatile boolean started = false;
     private Thread actorThread;
     private final ScheduledExecutorService tickScheduler = ThreadUtils.newDaemonScheduledExecutor("lifecycle-tick");
 
@@ -130,8 +131,13 @@ public class LifecycleEngine {
         var cmd = (InboundCommand.TriggerRequest) msg;
         log.info("Trigger request: productCode={}, partsCodes={}", cmd.productCode(), cmd.partsCodes());
 
-        ctx.setProductCode(cmd.productCode());
-        ctx.setPartsCodes(cmd.partsCodes());
+        // 等值对比前端回传码与 context 已存码，两边 null 也不通过
+        if (!Objects.equals(cmd.productCode(), ctx.getProductCode())) {
+            throw BusinessException.of("barcode.product_code_mismatch");
+        }
+        if (!Objects.equals(cmd.partsCodes(), ctx.getPartsCodes())) {
+            throw BusinessException.of("barcode.material_code_mismatch");
+        }
 
         CapabilityResult triggerResult = executeTriggerPipeline(ctx);
         if (triggerResult == CapabilityResult.Fail) {
@@ -187,6 +193,7 @@ public class LifecycleEngine {
         BoltState[] states = new BoltState[boltCount];
         Arrays.fill(states, BoltState.PENDING);
         ctx.setBoltStates(states);
+        ctx.setBoltPartsCodes(new String[boltCount]);
         ctx.setCurrentStage(Stage.VALIDATION);
         ctx.setCurrentSubState(SubState.VALIDATING);
         postMessage(new InboundCommand.AdvancePipeline());
@@ -494,8 +501,12 @@ public class LifecycleEngine {
     // === 生命周期控制 ===
 
     public void start(TaskContext ctx) {
+        if (started) {
+            throw new IllegalStateException("Engine already started");
+        }
         this.context = ctx;
         this.alive = true;
+        this.started = true;
         actorThread = new Thread(this::actorLoop, "lifecycle-engine-" + ctx.getProductTaskId());
         actorThread.setUncaughtExceptionHandler((t, throwable) -> {
             log.error("Actor thread uncaught exception", throwable);

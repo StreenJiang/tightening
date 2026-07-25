@@ -79,7 +79,7 @@ class BarcodeValidationServiceTest {
     }
 
     @Nested
-    @DisplayName("validatePartsCodes")
+    @DisplayName("validatePartsCode")
     class ValidatePartsCodes {
 
         @Test
@@ -87,7 +87,7 @@ class BarcodeValidationServiceTest {
         void noPartsRule() {
             when(ruleService.listByTaskId(1L)).thenReturn(List.of());
 
-            assertThat(service.validatePartsCodes(1L, List.of("MAT456"))).isTrue();
+            assertThat(service.validatePartsCode(1L, "MAT456")).isTrue();
         }
 
         @Test
@@ -99,7 +99,7 @@ class BarcodeValidationServiceTest {
                     .setExpectedLength(6).setProductTaskId(1L);
             when(ruleService.listByTaskId(1L)).thenReturn(List.of(rule));
 
-            assertThat(service.validatePartsCodes(1L, List.of("MAT456"))).isTrue();
+            assertThat(service.validatePartsCode(1L, "MAT456")).isTrue();
         }
 
         @Test
@@ -111,7 +111,7 @@ class BarcodeValidationServiceTest {
                     .setExpectedLength(6).setProductTaskId(1L);
             when(ruleService.listByTaskId(1L)).thenReturn(List.of(rule));
 
-            assertThat(service.validatePartsCodes(1L, List.of("MAT456"))).isFalse();
+            assertThat(service.validatePartsCode(1L, "MAT456")).isFalse();
         }
     }
 }

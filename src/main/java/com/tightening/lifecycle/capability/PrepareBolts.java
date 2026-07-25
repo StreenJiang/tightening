@@ -26,6 +26,7 @@ public class PrepareBolts implements Capability {
         BoltState[] states = new BoltState[count];
         Arrays.fill(states, BoltState.PENDING);
         ctx.setBoltStates(states);
+        ctx.setBoltPartsCodes(new String[count]);
         ctx.setCurrentBoltIndex(0);
         ctx.setCurrentSideIndex(0);
         log.info("PrepareBolts: {} bolts initialized", count);

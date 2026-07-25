@@ -1,6 +1,5 @@
 package com.tightening.controller;
 
-import com.tightening.constant.LockReason;
 import com.tightening.dto.*;
 import com.tightening.entity.ProductBolt;
 import com.tightening.entity.ProductTask;
@@ -15,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -32,6 +32,13 @@ public class TaskLifecycleController {
             @RequestBody ValidateProductBarcodeRequest req) {
         var result = barcodeService.validateProductCode(id, req.productCode());
         if (result.matched()) {
+            // 产品码重扫时废弃旧 engine，创建新的
+            orchestrator.resetEngine(id);
+            ProductTask task = taskService.getById(id);
+            List<ProductBolt> bolts = boltService.listByTaskId(id);
+            if (orchestrator.createEngine(task, bolts, req.productCode(), null) == null) {
+                throw BusinessException.conflict("task.already_active");
+            }
             return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.matched()));
         }
         if (result.suggestedTaskId() != null) {
@@ -45,12 +52,27 @@ public class TaskLifecycleController {
     public ResponseEntity<ApiResponse<BarcodeValidationResult>> validatePartsBarcode(
             @PathVariable Long id,
             @RequestBody ValidatePartsBarcodeRequest req) {
-        boolean pass = barcodeService.validatePartsCodes(id, req.partsCodes());
+        return validateBarcode(id, req, "barcode.validate_product_first",
+                ctx -> ctx.addPartsCode(req.partsCode()));
+    }
+
+    @PostMapping("/{id}/validate-bolt-barcode")
+    public ResponseEntity<ApiResponse<BarcodeValidationResult>> validateBoltBarcode(
+            @PathVariable Long id,
+            @RequestBody ValidatePartsBarcodeRequest req) {
+        return validateBarcode(id, req, "task.engine_not_created",
+                ctx -> ctx.setPartsCodeForCurrentBolt(req.partsCode()));
+    }
+
+    private ResponseEntity<ApiResponse<BarcodeValidationResult>> validateBarcode(
+            Long id, ValidatePartsBarcodeRequest req,
+            String engineMissingMsg,
+            Consumer<TaskContext> onPass) {
+        var engine = orchestrator.getActiveEngine(id)
+                .orElseThrow(() -> BusinessException.of(engineMissingMsg));
+        boolean pass = barcodeService.validatePartsCode(id, req.partsCode());
         if (pass) {
-            orchestrator.getActiveEngine(id).ifPresent(engine -> {
-                engine.getContext().setPartsCodes(req.partsCodes());
-                engine.getContext().getLockReasons().remove(LockReason.BARCODE_REQUIRED);
-            });
+            onPass.accept(engine.getContext());
             return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.pass()));
         }
         return ResponseEntity.ok(ApiResponse.ok(
@@ -61,22 +83,10 @@ public class TaskLifecycleController {
     public ResponseEntity<ApiResponse<String>> trigger(
             @PathVariable Long id,
             @RequestBody TriggerRequestDto req) {
-        if (orchestrator.getActiveEngine(id).isPresent()) {
-            throw BusinessException.conflict("task.already_active");
+        if (orchestrator.getActiveEngine(id).isEmpty()) {
+            throw BusinessException.of("task.engine_not_created");
         }
-        ProductTask task = taskService.getById(id);
-        if (task == null) {
-            throw BusinessException.notFound("task.not_found");
-        }
-        List<ProductBolt> bolts = boltService.listByTaskId(id);
-        if (bolts.isEmpty()) {
-            throw BusinessException.of("task.has_no_bolts");
-        }
-        var engine = orchestrator.trigger(task, bolts,
-                req.productCode(), req.partsCodes());
-        if (engine == null) {
-            throw BusinessException.conflict("task.already_active");
-        }
+        orchestrator.startEngine(id, req.productCode(), req.partsCodes());
         return ResponseEntity.accepted()
                 .body(ApiResponse.ok("trigger request accepted"));
     }

@@ -12,6 +12,8 @@ import java.time.format.DateTimeFormatter;
 @Slf4j
 public class FitDataUtils {
 
+    private static final DateTimeFormatter TIMESTAMP_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     /**
      * 解析报警信息数据区内容
      * 数据区格式：[报警码(2)][级别(1)][信息长度(1)][信息内容(GKB)][时间戳(7)]
@@ -96,7 +98,7 @@ public class FitDataUtils {
 
         // 构建LocalDateTime并格式化
         LocalDateTime ldt = LocalDateTime.of(year, month, day, hour, minute, second);
-        return ldt.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return ldt.format(TIMESTAMP_FMT);
     }
 
     /**
@@ -158,7 +160,7 @@ public class FitDataUtils {
         long timestampSec = bytesToTimestamp(bytes);
         Instant instant = Instant.ofEpochSecond(timestampSec);
         LocalDateTime dateTime = LocalDateTime.ofInstant(instant, ZoneId.systemDefault());
-        return dateTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return dateTime.format(TIMESTAMP_FMT);
     }
 
     /**
@@ -166,6 +168,6 @@ public class FitDataUtils {
      */
     static String getCurrentTimestampStr() {
         LocalDateTime now = LocalDateTime.now();
-        return now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        return now.format(TIMESTAMP_FMT);
     }
 }

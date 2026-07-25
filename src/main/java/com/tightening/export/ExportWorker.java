@@ -6,6 +6,7 @@ import com.tightening.util.JsonUtils;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,6 +25,9 @@ public class ExportWorker {
     private final ExporterRegistry exporterRegistry;
     private final AtomicBoolean processing = new AtomicBoolean(false);
 
+    @Value("${tightening.export.retention-days:7}")
+    private int retentionDays;
+
     @PostConstruct
     public void init() {
         doProcess();
@@ -35,10 +39,10 @@ public class ExportWorker {
         doProcess();
     }
 
-    @Scheduled(cron = "0 0 3 * * ?")
+    @Scheduled(cron = "${tightening.export.cleanup-cron:0 0 3 * * ?}")
     public void cleanupOldTasks() {
         try {
-            int removed = exportTaskService.cleanupTasks(7);
+            int removed = exportTaskService.cleanupTasks(retentionDays);
             if (removed > 0) {
                 log.info("Cleaned up {} old export tasks (older than 7 days)", removed);
             }

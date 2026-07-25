@@ -12,6 +12,7 @@ import com.tightening.netty.protocol.codec.ModbusRtuFrameDecoder;
 import com.tightening.service.DeviceService;
 import com.tightening.service.SseService;
 import com.tightening.util.JsonUtils;
+import com.tightening.util.ThreadUtils;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -51,9 +52,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Lazy
 @Component
 public class AnengGatewayHandler implements DeviceHandler {
-
-    private static final int RECONNECT_INTERVAL_MS = 5000;
-    private static final int DEFAULT_PORT = 4545;
 
     private final Bootstrap bootstrap;
     private final NioEventLoopGroup group;
@@ -128,7 +126,7 @@ public class AnengGatewayHandler implements DeviceHandler {
 
         TCPDevice tcpDevice = JsonUtils.parse(device.getDetail(), TCPDevice.class);
         String ip = tcpDevice.getIp() != null ? tcpDevice.getIp() : "127.0.0.1";
-        int port = tcpDevice.getPort() > 0 ? tcpDevice.getPort() : DEFAULT_PORT;
+        int port = tcpDevice.getPort() > 0 ? tcpDevice.getPort() : gatewayConfig.getDefaultPort();
 
         bootstrap.connect(new InetSocketAddress(ip, port))
                 .addListener((ChannelFuture f) -> {
@@ -143,9 +141,9 @@ public class AnengGatewayHandler implements DeviceHandler {
                     } else {
                         holder.setStatus(DeviceStatus.DISCONNECTED);
                         log.warn("Gateway connect failed deviceId={}, retrying in {}ms",
-                                deviceId, RECONNECT_INTERVAL_MS);
+                                deviceId, gatewayConfig.getReconnectIntervalMs());
                         f.channel().eventLoop().schedule(() -> connect(deviceId),
-                                RECONNECT_INTERVAL_MS, TimeUnit.MILLISECONDS);
+                                gatewayConfig.getReconnectIntervalMs(), TimeUnit.MILLISECONDS);
                     }
                 });
     }
@@ -232,11 +230,7 @@ public class AnengGatewayHandler implements DeviceHandler {
 
     private void startPolling(long gatewayDeviceId) {
         if (pollScheduler == null || pollScheduler.isShutdown()) {
-            pollScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "gw-poll-" + gatewayDeviceId);
-                t.setDaemon(true);
-                return t;
-            });
+            pollScheduler = ThreadUtils.newDaemonScheduledExecutor("gw-poll-" + gatewayDeviceId);
         }
         pollScheduler.scheduleWithFixedDelay(
                 () -> pollAllSubDevices(gatewayDeviceId),
@@ -294,7 +288,7 @@ public class AnengGatewayHandler implements DeviceHandler {
         }
         pushDeviceStatusEvent(deviceId, DeviceStatus.DISCONNECTED);
         group.next().schedule(() -> connect(deviceId),
-                RECONNECT_INTERVAL_MS, TimeUnit.MILLISECONDS);
+                gatewayConfig.getReconnectIntervalMs(), TimeUnit.MILLISECONDS);
     }
 
     public void pushDeviceStatusEvent(long deviceId, DeviceStatus status) {

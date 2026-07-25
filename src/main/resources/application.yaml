@@ -78,6 +78,9 @@ tightening:
   export-types:
     - standard_excel
     - txt
+  export:
+    retention-days: 7
+    cleanup-cron: "0 0 3 * * ?"
 
 # 日志配置
 logging:

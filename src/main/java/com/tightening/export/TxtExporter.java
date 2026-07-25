@@ -22,6 +22,7 @@ public class TxtExporter implements Exporter {
 
     private static final String TYPE = "txt";
     private static final String EXPORT_DIR = System.getProperty("user.home") + "/tightening_system/exports/";
+    private static final DateTimeFormatter TIMESTAMP_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     private final TighteningDataService tighteningDataService;
 
@@ -41,7 +42,7 @@ public class TxtExporter implements Exporter {
 
             List<TighteningData> dataList = tighteningDataService.listByTaskRecordId(payload.taskRecordId());
 
-            String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+            String timestamp = LocalDateTime.now().format(TIMESTAMP_FMT);
             String filename = payload.taskRecordId() + "_" + timestamp + ".txt";
             Path filePath = Path.of(EXPORT_DIR, filename);
 

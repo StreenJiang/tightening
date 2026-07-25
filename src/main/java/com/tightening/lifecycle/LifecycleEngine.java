@@ -19,6 +19,7 @@ import com.tightening.lifecycle.monitor.PersistentMonitor;
 import com.tightening.service.TaskRecordService;
 import com.tightening.util.Converter;
 import com.tightening.util.JsonUtils;
+import com.tightening.util.ThreadUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
@@ -44,11 +45,7 @@ public class LifecycleEngine {
 
     private volatile boolean alive = false;
     private Thread actorThread;
-    private final ScheduledExecutorService tickScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "lifecycle-tick");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService tickScheduler = ThreadUtils.newDaemonScheduledExecutor("lifecycle-tick");
 
     private Consumer<String> onFaulted;
     private Consumer<Long> onCompleted;

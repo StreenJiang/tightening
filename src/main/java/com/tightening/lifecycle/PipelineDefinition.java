@@ -12,6 +12,19 @@ public class PipelineDefinition {
     private final Map<Stage, Map<SubState, List<Capability>>> caps = new HashMap<>();
     private final Map<Stage, Map<SubState, Transition>> transitions = new HashMap<>();
 
+    private final Map<Stage, Integer> stageIndices;
+    private final Set<String> waitingPoints;
+
+    public PipelineDefinition() {
+        Stage[] stages = Stage.values();
+        Map<Stage, Integer> indices = new HashMap<>(stages.length);
+        for (int i = 0; i < stages.length; i++) {
+            indices.put(stages[i], i);
+        }
+        this.stageIndices = Collections.unmodifiableMap(indices);
+        this.waitingPoints = new HashSet<>();
+    }
+
     public static class StageEntry {
         private final Stage stage;
         private final SubState subState;
@@ -53,6 +66,11 @@ public class PipelineDefinition {
 
     public PipelineDefinition registerStage(Stage stage, List<StageEntry> entries) {
         orderedStages.put(stage, entries);
+        for (StageEntry entry : entries) {
+            if (entry.waitingPoint) {
+                waitingPoints.add(stage + ":" + entry.subState());
+            }
+        }
         return this;
     }
 
@@ -84,7 +102,7 @@ public class PipelineDefinition {
             }
         }
         Stage[] stageOrder = Stage.values();
-        int currentIdx = Arrays.asList(stageOrder).indexOf(stage);
+        int currentIdx = stageIndices.getOrDefault(stage, -1);
         if (currentIdx >= 0 && currentIdx + 1 < stageOrder.length) {
             Stage nextStage = stageOrder[currentIdx + 1];
             List<StageEntry> nextEntries = orderedStages.get(nextStage);
@@ -96,13 +114,7 @@ public class PipelineDefinition {
     }
 
     public boolean isWaitingPoint(Stage stage, SubState subState) {
-        List<StageEntry> entries = orderedStages.get(stage);
-        if (entries != null) {
-            return entries.stream()
-                .filter(e -> e.subState() == subState)
-                .anyMatch(e -> e.waitingPoint);
-        }
-        return false;
+        return waitingPoints.contains(stage + ":" + subState);
     }
 
     public static PipelineDefinition createDefault() {

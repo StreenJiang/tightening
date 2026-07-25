@@ -17,9 +17,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.tightening.util.ThreadUtils;
+
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -43,11 +44,7 @@ public class DeviceManager implements AutoCloseable {
     public DeviceManager(DeviceConfig deviceConfig, DeviceConnectionMonitor deviceConnectionMonitor,
                          SseService sseService) {
         deviceHandlers = new ConcurrentHashMap<>();
-        scanScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "DeviceScan-Thread");
-            t.setDaemon(true);
-            return t;
-        });
+        scanScheduler = ThreadUtils.newDaemonScheduledExecutor("DeviceScan-Thread");
         this.deviceConfig = deviceConfig;
         this.deviceConnectionMonitor = deviceConnectionMonitor;
         this.sseService = sseService;

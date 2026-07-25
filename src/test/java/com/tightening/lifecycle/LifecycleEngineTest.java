@@ -11,7 +11,7 @@ import com.tightening.lifecycle.capability.ErrorAction;
 import com.tightening.lifecycle.message.*;
 import com.tightening.service.BarCodeMatchingRuleService;
 import com.tightening.service.TaskRecordService;
-import com.tightening.service.WorkplaceStatusService;
+import com.tightening.constant.SseEvents;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,16 +42,13 @@ class LifecycleEngineTest {
     @Mock
     private BarCodeMatchingRuleService barCodeMatchingRuleService;
 
-    @Mock
-    private WorkplaceStatusService workplaceStatusService;
-
     private PipelineDefinition pd;
     private LifecycleEngine engine;
 
     @BeforeEach
     void setUp() {
         pd = PipelineDefinition.createDefault();
-        engine = new LifecycleEngine(pd, taskRecordService, List.of(), List.of(), List.of(), workplaceStatusService);
+        engine = new LifecycleEngine(pd, taskRecordService, List.of(), List.of(), List.of());
     }
 
     @Test
@@ -123,7 +120,7 @@ class LifecycleEngineTest {
 
         PipelineDefinition customPd = PipelineDefinition.createDefault();
         customPd.registerCapability(cap).sortByPriority();
-        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of(), workplaceStatusService);
+        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of());
 
         ProductTask pm = new ProductTask();
         pm.setId(1L);
@@ -158,7 +155,7 @@ class LifecycleEngineTest {
 
         PipelineDefinition customPd = PipelineDefinition.createDefault();
         customPd.registerCapability(cap).sortByPriority();
-        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of(), workplaceStatusService);
+        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of());
         engine.onFaulted(r -> latch.countDown());
 
         TaskRecord record = new TaskRecord();

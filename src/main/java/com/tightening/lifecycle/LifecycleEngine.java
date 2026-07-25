@@ -4,11 +4,10 @@ import com.tightening.constant.BoltState;
 import com.tightening.constant.SseEvents;
 import com.tightening.constant.Stage;
 import com.tightening.constant.SubState;
-import com.tightening.constant.WorkplaceStatus;
+
 import com.tightening.device.contract.ITool;
 import com.tightening.dto.TighteningDataDTO;
 import com.tightening.entity.TaskRecord;
-import com.tightening.entity.TighteningData;
 import com.tightening.i18n.BusinessException;
 
 import com.tightening.lifecycle.capability.Capability;
@@ -18,7 +17,6 @@ import com.tightening.lifecycle.capability.TriggerCapability;
 import com.tightening.lifecycle.message.*;
 import com.tightening.lifecycle.monitor.PersistentMonitor;
 import com.tightening.service.TaskRecordService;
-import com.tightening.service.WorkplaceStatusService;
 import com.tightening.util.Converter;
 import com.tightening.util.JsonUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -58,17 +56,14 @@ public class LifecycleEngine {
     private PipelineEventListener pipelineEventListener;
 
     private final List<TriggerCapability> triggerCaps;
-    private final WorkplaceStatusService wsService;
 
     public LifecycleEngine(PipelineDefinition pipeline, TaskRecordService taskRecordService,
                            List<Capability> capabilities, List<PersistentMonitor> monitors,
-                           List<TriggerCapability> triggerCapabilities,
-                           WorkplaceStatusService wsService) {
+                           List<TriggerCapability> triggerCapabilities) {
         this.pipeline = pipeline;
         this.taskRecordService = taskRecordService;
         this.monitors = monitors != null ? monitors : List.of();
         this.triggerCaps = triggerCapabilities != null ? triggerCapabilities : List.of();
-        this.wsService = wsService;
         pipeline.registerCapabilities(capabilities).sortByPriority();
         registerDefaultHandlers();
     }
@@ -136,15 +131,15 @@ public class LifecycleEngine {
 
     void handleTriggerRequest(InboundMessage msg, TaskContext ctx, LifecycleEngine engine) {
         var cmd = (InboundCommand.TriggerRequest) msg;
-        log.info("Trigger request: productCode={}, partsCode={}", cmd.productCode(), cmd.partsCode());
+        log.info("Trigger request: productCode={}, partsCodes={}", cmd.productCode(), cmd.partsCodes());
 
         ctx.setProductCode(cmd.productCode());
-        ctx.setPartsCode(cmd.partsCode());
+        ctx.setPartsCodes(cmd.partsCodes());
 
         CapabilityResult triggerResult = executeTriggerPipeline(ctx);
         if (triggerResult == CapabilityResult.Fail) {
             log.warn("Trigger pipeline failed");
-            if (onFaulted != null) onFaulted.accept("Trigger validation failed");
+            faultPipeline("Trigger validation failed");
             shutdown();
             return;
         }
@@ -157,7 +152,13 @@ public class LifecycleEngine {
         }
 
         log.info("Trigger passed, entering lifecycle");
-        wsService.transitionTo(WorkplaceStatus.ACTIVATED, Set.of());
+        if (pipelineEventListener != null) {
+            pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
+                "status", "activated",
+                "totalBolts", ctx.totalBolts(),
+                "ts", LocalDateTime.now().toString()
+            ));
+        }
         if (onTriggered != null) onTriggered.accept(ctx.getProductTaskId());
         startNormalLifecycle(ctx);
     }
@@ -197,7 +198,7 @@ public class LifecycleEngine {
     private void startSkipScrewLifecycle(TaskContext ctx) {
         // 创建 OK TaskRecord — createRecord 默认设 taskResult=NG，需后续 markAsOk
         var record = taskRecordService.createRecord(
-                ctx.getProductTaskId(), ctx.getProductCode(), ctx.getPartsCode(), 0);
+                ctx.getProductTaskId(), ctx.getProductCode(), ctx.getPartsCodes(), 0);
         taskRecordService.markAsOk(record.getId());
         ctx.setTaskRecord(record);
         ctx.setCurrentStage(Stage.FINALIZATION);
@@ -339,6 +340,20 @@ public class LifecycleEngine {
         // 终点检测：不变则终止
         if (next.nextStage() == stage && next.nextSubState() == subState) {
             log.info("Pipeline reached terminal state: {}/{}", stage, subState);
+            if (pipelineEventListener != null && context.getBoltStates() != null) {
+                int ok = 0, completed = 0;
+                for (BoltState s : context.getBoltStates()) {
+                    if (s == BoltState.JUDGED_OK) ok++;
+                    if (s == BoltState.JUDGED_OK || s == BoltState.JUDGED_NG) completed++;
+                }
+                boolean allOk = ok == context.getBoltStates().length;
+                pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
+                    "status", allOk ? "completed_ok" : "completed_ng",
+                    "totalBolts", context.totalBolts(),
+                    "completedBolts", completed,
+                    "ts", LocalDateTime.now().toString()
+                ));
+            }
             if (onCompleted != null && context.getTaskRecord() != null) {
                 onCompleted.accept(context.getTaskRecord().getId());
             }
@@ -361,10 +376,10 @@ public class LifecycleEngine {
 
     private void faultPipeline(String reason) {
         if (pipelineEventListener != null) {
-            pipelineEventListener.onEvent(SseEvents.TASK_CONTROL, Map.of(
-                    "control", "stopped",
-                    "reason", reason,
-                    "ts", LocalDateTime.now().toString()
+            pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
+                "status", "faulted",
+                "reason", reason,
+                "ts", LocalDateTime.now().toString()
             ));
         }
         if (onFaulted != null) onFaulted.accept(reason);
@@ -373,13 +388,36 @@ public class LifecycleEngine {
     private void firePipelineEvents(Stage stage, SubState subState) {
         if (pipelineEventListener == null || context == null) return;
 
-        // tightening:data — JUDGING 完成后推送全量 TighteningDataDTO
+        // bolt:state — SWITCH_BOLT 完成后: PENDING → TIGHTENING
+        if (stage == Stage.OPERATION && subState == SubState.SWITCH_BOLT) {
+            int idx = context.getCurrentBoltIndex();
+            if (idx >= 0 && idx < context.totalBolts()) {
+                pipelineEventListener.onEvent(SseEvents.BOLT_STATE, Map.of(
+                    "boltIndex", idx + 1,
+                    "totalBolts", context.totalBolts(),
+                    "fromState", "PENDING",
+                    "toState", "TIGHTENING",
+                    "ts", LocalDateTime.now().toString()
+                ));
+            }
+        }
+
+        // bolt:state — JUDGING 完成后: TIGHTENING → OK/NG（附拧紧结果）
         if (stage == Stage.OPERATION && subState == SubState.JUDGING
                 && context.getJudgeResult() != null
                 && context.getCurrentOperationData() != null) {
+            boolean ok = context.getJudgeResult().isOk();
+            int idx = context.getCurrentBoltIndex();
             TighteningDataDTO dto = Converter.entity2Dto(
                     context.getCurrentOperationData(), TighteningDataDTO::new);
-            pipelineEventListener.onEvent(SseEvents.TIGHTENING_DATA, dto);
+            pipelineEventListener.onEvent(SseEvents.BOLT_STATE, Map.of(
+                "boltIndex", idx + 1,
+                "totalBolts", context.totalBolts(),
+                "fromState", "TIGHTENING",
+                "toState", ok ? "JUDGED_OK" : "JUDGED_NG",
+                "tighteningData", dto,
+                "ts", LocalDateTime.now().toString()
+            ));
         }
     }
 
@@ -504,6 +542,5 @@ public class LifecycleEngine {
         alive = false;
         stopMonitorTicks();
         if (actorThread != null) actorThread.interrupt();
-        wsService.reset();
     }
 }

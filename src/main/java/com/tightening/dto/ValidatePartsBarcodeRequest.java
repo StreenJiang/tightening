@@ -1,3 +1,5 @@
 package com.tightening.dto;
 
-public record ValidatePartsBarcodeRequest(String partsCode) {}
+import java.util.List;
+
+public record ValidatePartsBarcodeRequest(List<String> partsCodes) {}

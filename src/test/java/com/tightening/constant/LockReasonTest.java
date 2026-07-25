@@ -16,8 +16,20 @@ class LockReasonTest {
     }
 
     @Test
-    @DisplayName("应包含 5 个枚举值")
-    void shouldHaveFiveValues() {
-        assertThat(LockReason.values()).hasSize(5);
+    @DisplayName("应包含 6 个枚举值")
+    void shouldHaveSixValues() {
+        assertThat(LockReason.values()).hasSize(6);
+    }
+
+    @Test
+    @DisplayName("SCREW_FEEDING key 应为 screwFeeding")
+    void screwFeedingKeyShouldBeCorrect() {
+        assertThat(LockReason.SCREW_FEEDING.getKey()).isEqualTo("screwFeeding");
+    }
+
+    @Test
+    @DisplayName("TOOL_NOT_IN_POSITION key 应为 toolNotInPosition")
+    void toolNotInPositionKeyShouldBeCorrect() {
+        assertThat(LockReason.TOOL_NOT_IN_POSITION.getKey()).isEqualTo("toolNotInPosition");
     }
 }

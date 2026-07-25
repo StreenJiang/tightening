@@ -26,7 +26,7 @@ public class BoltBarCodeCheck implements Capability {
         ProductBolt bolt = ctx.currentBolt();
         Long ruleId = ctx.getBoltBarcodeRuleIds().get(bolt.getId());
 
-        if (ctx.getPartsCode() == null || ctx.getPartsCode().isEmpty()) {
+        if (ctx.getPartsCodes() == null || ctx.getPartsCodes().isEmpty()) {
             ctx.getLockReasons().add(LockReason.BARCODE_REQUIRED);
             log.debug("Bolt {} requires barcode scan (ruleId={})", bolt.getSerialNum(), ruleId);
             return CapabilityResult.Pass;

@@ -71,7 +71,7 @@ public class TaskOrchestrator {
     // === 触发阶段入口 ===
 
     public LifecycleEngine trigger(ProductTask task, List<ProductBolt> bolts,
-                                    String productCode, String partsCode) {
+                                    String productCode, List<String> partsCodes) {
         Long taskId = task.getId();
         if (activeEngines.containsKey(taskId)) {
             log.warn("Task {} already active", taskId);
@@ -82,7 +82,7 @@ public class TaskOrchestrator {
                 .collect(Collectors.toMap(ITool::id, t -> t));
         LifecycleEngine engine = factory.createEngine(
                 task, bolts, devices,
-                productCode, partsCode);
+                productCode, partsCodes);
 
         engine.onTriggered(mId -> {
             engine.getContext().getDeviceRegistry().keySet()
@@ -112,7 +112,7 @@ public class TaskOrchestrator {
             throw e;
         }
         engine.start(engine.getContext());
-        engine.postMessage(new InboundCommand.TriggerRequest(productCode, partsCode));
+        engine.postMessage(new InboundCommand.TriggerRequest(productCode, partsCodes));
         log.info("Task {} trigger posted", taskId);
         return engine;
     }

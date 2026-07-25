@@ -45,10 +45,10 @@ public class TaskLifecycleController {
     public ResponseEntity<ApiResponse<BarcodeValidationResult>> validatePartsBarcode(
             @PathVariable Long id,
             @RequestBody ValidatePartsBarcodeRequest req) {
-        boolean pass = barcodeService.validatePartsCode(id, req.partsCode());
+        boolean pass = barcodeService.validatePartsCodes(id, req.partsCodes());
         if (pass) {
             orchestrator.getActiveEngine(id).ifPresent(engine -> {
-                engine.getContext().setPartsCode(req.partsCode());
+                engine.getContext().setPartsCodes(req.partsCodes());
                 engine.getContext().getLockReasons().remove(LockReason.BARCODE_REQUIRED);
             });
             return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.pass()));
@@ -73,7 +73,7 @@ public class TaskLifecycleController {
             throw BusinessException.of("task.has_no_bolts");
         }
         var engine = orchestrator.trigger(task, bolts,
-                req.productCode(), req.partsCode());
+                req.productCode(), req.partsCodes());
         if (engine == null) {
             throw BusinessException.conflict("task.already_active");
         }

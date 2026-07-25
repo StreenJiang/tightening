@@ -157,17 +157,17 @@ _Avoid_: 设备仓库、连接池
 ## 工具控制
 
 **Lock / Unlock（锁定/解锁）**:
-锁定（lock）= 禁止拧紧工具执行拧紧操作；解锁（unlock）= 允许操作。ITool 接口提供 `sendLock()` / `sendUnlock()`，ToolHandler 公开方法为 `lock()` / `unlock()`。Lock/Unlock 是发给工具的硬件命令（协议层），区别于 WorkplaceStatus 的 OPERATION_ENABLE/DISABLE（前端展示状态）。
+锁定（lock）= 禁止拧紧工具执行拧紧操作；解锁（unlock）= 允许操作。ITool 接口提供 `sendLock()` / `sendUnlock()`，ToolHandler 公开方法为 `lock()` / `unlock()`。Lock/Unlock 是发给工具的硬件命令（协议层）。工具锁状态通过 SSE `task:state` 的 `tool_disabled` / `tool_enabled` 事件推送给前端。
 _Avoid_: 启用/禁用、enable/disable
 
 **cooldown（冷却机制）**:
 连续发送同一类型命令（lock 对 lock、unlock 对 unlock）的最小间隔。目的是防止短时间内大量重复命令阻塞通道，影响其它命令的反馈接收。可通过 force 方法绕过。
 _Avoid_: 限流、节流
 
-**LockMsg（加锁原因）**:
-任何需要 tool 保持 locked 状态的条件。所有 Capability 和管理员操作只往 `TaskContext.lockMsgs` 集合中增/删自己的锁消息，不直接操作 tool。LockStateMonitor 是该集合的唯一消费者。生命周期内管理员手动 unlock 通过设置 `boltUnlockOverride` 实现——LockStateMonitor 看到此标志为 true 则跳过 lock，SWITCH_BOLT 时重置。
-典型锁消息：`adminConfirm`、`psetSwitching`、`arrangerPositioning`、`socketSelecting`。
-_Avoid_: 锁请求、锁标记
+**LockReason（加锁原因）**:
+任何需要 tool 保持 locked 状态的条件。所有 Capability 和管理员操作只往 `TaskContext.lockReasons` 集合中增/删自己的锁原因 key，不直接操作 tool。LockStateMonitor 是该集合的唯一消费者。生命周期内管理员手动 unlock 通过设置 `boltUnlockOverride` 实现——LockStateMonitor 看到此标志为 true 则跳过 lock，SWITCH_BOLT 时重置。
+典型锁原因：`adminConfirm`、`pSetSending`、`screwFeeding`、`socketSelecting`。
+_Avoid_: 锁请求、锁标记、lockMsg
 
 **PSET switching（参数集切换）**:
 通知工具切换到指定的 PSet 编号。受 pSetLock 保护防止并发切换。切换操作本身不受冷却控制。
@@ -197,20 +197,6 @@ _Avoid_: 步骤、节点
 配置标志（`self-loop-enabled`），通过 getSettings/getConfigs API 返回给前端。前端根据该配置决定上一条 Task OK 后是否自动调用激活 API。后端不做自循环逻辑——激活就是激活，不区分来源。
 _Avoid_: 自动循环、重复任务
 
-**WorkplaceStatus（工作台状态）**:
-工作台运行状态，与登录会话绑定，不持久化。4 状态平级：
-
-```
-UNACTIVATED ──(登录 + 条码校验通过 + tool 已连接)──→ ACTIVATED
-ACTIVATED ──(后端流程自动 enable)──→ OPERATION_ENABLE
-OPERATION_ENABLE ←─(LockStateMonitor 下发 lock/unlock)─→ OPERATION_DISABLE
-```
-
-- 默认进入 ACTIVATED 后为 OPERATION_DISABLE，后端校验通过后自动切到 ENABLE
-- 前端特殊情况下手动发 lock/unlock，需 adminConfirm
-- 登出/登录过期 → 当前 Task 立即 NG → 清理引擎 → 回到 UNACTIVATED
-- 通过 SSE 推送给前端，前端仅展示，不持有状态机逻辑
-_Avoid_: 工作台模式
 
 **BoltState（螺栓状态）**:
 单颗螺栓的运行状态（`BoltState` 枚举）：PENDING(0) → TIGHTENING(1) → JUDGED_OK(2) / JUDGED_NG(3)。每个螺栓独立追踪，OPERATION 阶段循环推进。
@@ -262,7 +248,7 @@ _Avoid_: 步骤、节点、附着点
 _Avoid_: 后台任务、守护线程
 
 **LockStateMonitor（锁状态监控器）**:
-OPERATION 阶段的引擎级持久监控器（50ms 周期，由 tickScheduler 驱动）。只读消费 `TaskContext.lockMsgs` 集合——非空则 lock，空则 unlock。OPERATION 阶段内**唯一**的 lock/unlock 执行者。生命周期外（无活跃引擎）管理员手动 lock/unlock 直接调用 ToolHandler，不经过 lockMsg 集合。
+OPERATION 阶段的引擎级持久监控器（50ms 周期，由 tickScheduler 驱动）。只读消费 `TaskContext.lockReasons` 集合——非空则 lock 并发送 `task:state tool_disabled`，空则 unlock 并发送 `task:state tool_enabled`。内部维护上次发送的 lockReasons 避免重复推送。OPERATION 阶段内**唯一**的 lock/unlock 执行者。生命周期外（无活跃引擎）管理员手动 lock/unlock 直接调用 ToolHandler，不经过 lockReasons 集合。
 _Avoid_: 锁管理、锁定任务
 
 **DevicePreconditionMonitor（设备前置监控器）**:

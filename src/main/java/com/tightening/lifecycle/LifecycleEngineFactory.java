@@ -17,7 +17,7 @@ import com.tightening.service.BoltPartsBarcodeService;
 import com.tightening.service.ExportTaskService;
 import com.tightening.service.TaskRecordService;
 import com.tightening.service.TighteningDataService;
-import com.tightening.service.WorkplaceStatusService;
+import com.tightening.service.SseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -36,7 +36,7 @@ public class LifecycleEngineFactory {
     private final Map<DeviceType, JudgmentStrategy> judgmentStrategies;
     private final BarCodeMatchingRuleService barCodeMatchingRuleService;
     private final BoltPartsBarcodeService partsBarcodeService;
-    private final WorkplaceStatusService workplaceStatusService;
+    private final SseService sseService;
     private final DeviceRegistry deviceRegistry;
 
     public LifecycleEngine createEngine(
@@ -44,7 +44,7 @@ public class LifecycleEngineFactory {
             List<ProductBolt> bolts,
             Map<Long, ITool> deviceMap,
             @Nullable String productCode,
-            @Nullable String partsCode) {
+            @Nullable List<String> partsCodes) {
 
         List<Long> boltIds = bolts.stream().map(ProductBolt::getId).toList();
         Map<Long, Long> barcodeMap = boltIds.isEmpty() ? Map.of() : partsBarcodeService.lambdaQuery()
@@ -61,7 +61,7 @@ public class LifecycleEngineFactory {
             .setterSelectorRegistry(deviceRegistry.getAllSetterSelectors())
             .arrangerRegistry(deviceRegistry.getAllArrangers())
             .productCode(productCode)
-            .partsCode(partsCode)
+            .partsCodes(partsCodes)
             .boltBarcodeRuleIds(barcodeMap)
             .build();
 
@@ -88,7 +88,7 @@ public class LifecycleEngineFactory {
         );
 
         List<PersistentMonitor> monitors = List.of(
-            new LockStateMonitor(workplaceStatusService)
+            new LockStateMonitor(sseService)
         );
 
         List<TriggerCapability> triggerCaps = List.of(
@@ -98,7 +98,7 @@ public class LifecycleEngineFactory {
         );
 
         LifecycleEngine engine = new LifecycleEngine(pipeline, taskRecordService, capabilities, monitors,
-                triggerCaps, workplaceStatusService);
+                triggerCaps);
         engine.initContext(ctx);
 
         engine.onFaulted(reason -> { /* 后续接事件发布 */ });

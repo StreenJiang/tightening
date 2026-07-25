@@ -15,7 +15,8 @@ import com.tightening.service.SseService;
 import com.tightening.service.ExportTaskService;
 import com.tightening.service.TaskRecordService;
 import com.tightening.service.TighteningDataService;
-import com.tightening.service.WorkplaceStatusService;
+
+
 import com.tightening.config.LocalSettings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +43,7 @@ class TaskOrchestratorTest {
     @Mock private DeviceRegistry deviceRegistry;
     @Mock private LocalSettings settings;
     @Mock private BarCodeMatchingRuleService barCodeMatchingRuleService;
-    @Mock private WorkplaceStatusService workplaceStatusService;
+    @Mock private SseService sseService;
     @Mock private BoltPartsBarcodeService partsBarcodeService;
     @Mock private ITool mockTool;
 
@@ -63,7 +64,7 @@ class TaskOrchestratorTest {
         factory = new LifecycleEngineFactory(
             taskRecordService, tighteningDataService, exportTaskService, settings,
             Map.of(DeviceType.ATLAS_PF4000, judgmentStrategy), barCodeMatchingRuleService,
-            partsBarcodeService, workplaceStatusService, deviceRegistry);
+            partsBarcodeService, sseService, deviceRegistry);
         orchestrator = new TaskOrchestrator(factory, deviceRegistry, mock(SseService.class));
     }
 

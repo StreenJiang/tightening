@@ -40,18 +40,18 @@ class PartsBarCodeMatchingTest {
     void noRule() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
-                .partsCode("MAT").build();
+                .partsCodes(List.of("MAT")).build();
         when(ruleService.listByTaskId(1L)).thenReturn(List.of());
 
         assertThat(cap.execute(ctx)).isEqualTo(Skip);
     }
 
     @Test
-    @DisplayName("有规则 + partsCode 为空 → 抛 BusinessException")
+    @DisplayName("有规则 + partsCodes 为空 → 抛 BusinessException")
     void rulePresentNoCode() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
-                .partsCode(null).build();
+                .partsCodes(null).build();
         when(ruleService.listByTaskId(1L))
                 .thenReturn(List.of(new BarCodeMatchingRule()
                         .setRuleType(BarCodeRuleType.MATERIAL_BARCODE.getCode())
@@ -67,7 +67,7 @@ class PartsBarCodeMatchingTest {
     void ruleMatch() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
-                .partsCode("MAT456").build();
+                .partsCodes(List.of("MAT456")).build();
         when(ruleService.listByTaskId(1L))
                 .thenReturn(List.of(new BarCodeMatchingRule()
                         .setRuleType(BarCodeRuleType.MATERIAL_BARCODE.getCode())

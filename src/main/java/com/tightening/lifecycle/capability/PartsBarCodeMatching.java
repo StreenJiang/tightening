@@ -35,16 +35,18 @@ public class PartsBarCodeMatching implements TriggerCapability {
             return CapabilityResult.Skip;
         }
 
-        String code = ctx.getPartsCode();
-        if (code == null || code.isEmpty()) {
-            log.warn("MATERIAL_BARCODE rule configured but no partsCode provided");
+        List<String> codes = ctx.getPartsCodes();
+        if (codes == null || codes.isEmpty()) {
+            log.warn("MATERIAL_BARCODE rule configured but no partsCodes provided");
             throw BusinessException.of("barcode.material_code_required");
         }
 
-        boolean matched = rules.stream().anyMatch(r -> BarcodeMatcher.matches(r, code));
-        if (!matched) {
-            log.warn("Parts code '{}' does not match any rule", code);
-            throw BusinessException.of("barcode.material_not_matched");
+        for (String code : codes) {
+            boolean matched = rules.stream().anyMatch(r -> BarcodeMatcher.matches(r, code));
+            if (!matched) {
+                log.warn("Parts code '{}' does not match any rule", code);
+                throw BusinessException.of("barcode.material_not_matched");
+            }
         }
 
         return CapabilityResult.Pass;

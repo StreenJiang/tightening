@@ -38,13 +38,14 @@ public class BarcodeValidationService {
                 .orElse(ProductCodeResult.notMatched());
     }
 
-    public boolean validatePartsCode(Long taskId, String partsCode) {
+    public boolean validatePartsCodes(Long taskId, List<String> partsCodes) {
         List<BarCodeMatchingRule> rules = ruleService.listByTaskId(taskId).stream()
                 .filter(r -> r.getRuleType() == BarCodeRuleType.MATERIAL_BARCODE.getCode())
                 .toList();
 
         if (rules.isEmpty()) return true;
-        return rules.stream().anyMatch(r -> BarcodeMatcher.matches(r, partsCode));
+        return partsCodes != null && partsCodes.stream()
+                .allMatch(code -> rules.stream().anyMatch(r -> BarcodeMatcher.matches(r, code)));
     }
 
 }

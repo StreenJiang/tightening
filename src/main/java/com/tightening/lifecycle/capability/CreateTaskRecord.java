@@ -21,7 +21,7 @@ public class CreateTaskRecord implements Capability {
     @Override
     public CapabilityResult execute(TaskContext ctx) {
         var record = taskRecordService.createRecord(
-            ctx.getProductTaskId(), ctx.getProductCode(), ctx.getPartsCode(), 0);
+            ctx.getProductTaskId(), ctx.getProductCode(), ctx.getPartsCodes(), 0);
         ctx.setTaskRecord(record);
         log.info("TaskRecord created: id={}", record.getId());
         return CapabilityResult.Pass;

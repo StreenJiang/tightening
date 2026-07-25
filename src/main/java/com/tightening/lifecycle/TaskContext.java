@@ -40,9 +40,9 @@ public class TaskContext {
     /** 产品追溯码（触发阶段写入，生命周期内不可变） */
     @Builder.Default @Setter
     private String productCode = null;
-    /** 物料码（触发阶段写入，生命周期内不可变） */
+    /** 物料码列表（触发阶段写入，生命周期内不可变） */
     @Builder.Default @Setter
-    private String partsCode = null;
+    private List<String> partsCodes = null;
     /** boltId → barCodeMatchingRuleId（触发阶段预加载，BoltBarCodeCheck 读取） */
     @Builder.Default
     private final Map<Long, Long> boltBarcodeRuleIds = new HashMap<>();

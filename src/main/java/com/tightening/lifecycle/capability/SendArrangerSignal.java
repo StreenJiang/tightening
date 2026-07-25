@@ -40,7 +40,7 @@ public class SendArrangerSignal implements Capability {
 
         int[] channels = parseChannels(bolt.getArrangerChannels(), 8);
 
-        ctx.getLockReasons().add(LockReason.ARRANGER_POSITIONING);
+        ctx.getLockReasons().add(LockReason.SCREW_FEEDING);
         try {
             Boolean ok = arranger.sendPulse(channels, 200)
                     .get(3, TimeUnit.SECONDS);
@@ -54,7 +54,7 @@ public class SendArrangerSignal implements Capability {
             log.error("Arranger pulse failed: deviceId={}", bolt.getArrangerDeviceId(), e);
             return CapabilityResult.Fail;
         } finally {
-            ctx.getLockReasons().remove(LockReason.ARRANGER_POSITIONING);
+            ctx.getLockReasons().remove(LockReason.SCREW_FEEDING);
         }
     }
 

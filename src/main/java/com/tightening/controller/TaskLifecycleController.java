@@ -87,7 +87,7 @@ public class TaskLifecycleController {
             throw BusinessException.of("task.engine_not_created");
         }
         orchestrator.startEngine(id, req.productCode(), req.partsCodes());
-        return ResponseEntity.accepted()
+        return ResponseEntity.ok()
                 .body(ApiResponse.ok("trigger request accepted"));
     }
 

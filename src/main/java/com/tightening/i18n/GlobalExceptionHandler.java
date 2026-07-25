@@ -14,20 +14,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
-        return ResponseEntity.status(ex.getHttpStatus())
+        return ResponseEntity.ok()
                 .body(ApiResponse.fail(ex.getHttpStatus(), ex.getErrorCode(), ex.getArgs()));
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<ApiResponse<Void>> handleDuplicateKey(DuplicateKeyException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
+        return ResponseEntity.ok()
                 .body(ApiResponse.fail(HttpStatus.CONFLICT, "task.name.duplicate"));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnknown(Exception ex) {
         log.error("Unhandled exception", ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+        return ResponseEntity.ok()
                 .body(ApiResponse.fail(HttpStatus.INTERNAL_SERVER_ERROR, "common.error"));
     }
 }

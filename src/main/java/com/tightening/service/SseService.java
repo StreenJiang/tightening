@@ -2,6 +2,8 @@ package com.tightening.service;
 
 import com.tightening.util.ThreadUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -116,5 +118,13 @@ public class SseService {
                 onFailure.run();
             }
         };
+    }
+
+    @EventListener(ContextClosedEvent.class)
+    public void onShutdown() {
+        log.info("SSE shutting down — completing emitters");
+        closeDevice();
+        closeWorkplace();
+        heartbeat.shutdown();
     }
 }

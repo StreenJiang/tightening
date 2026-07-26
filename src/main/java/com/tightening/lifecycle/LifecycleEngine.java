@@ -129,16 +129,7 @@ public class LifecycleEngine {
     // === 消息 Handler ===
 
     void handleTriggerRequest(InboundMessage msg, TaskContext ctx, LifecycleEngine engine) {
-        var cmd = (InboundCommand.TriggerRequest) msg;
-        log.info("Trigger request: productCode={}, partsCodes={}", cmd.productCode(), cmd.partsCodes());
-
-        // 等值对比前端回传码与 context 已存码，两边 null 也不通过
-        if (!Objects.equals(cmd.productCode(), ctx.getProductCode())) {
-            throw BusinessException.of("barcode.product_code_mismatch");
-        }
-        if (!Objects.equals(cmd.partsCodes(), ctx.getPartsCodes())) {
-            throw BusinessException.of("barcode.material_code_mismatch");
-        }
+        log.info("Trigger request for task {}", ctx.getProductTaskId());
 
         CapabilityResult triggerResult = executeTriggerPipeline(ctx);
         if (triggerResult == CapabilityResult.Fail) {

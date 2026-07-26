@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.tightening.constant.BarCodeRuleType;
 import com.tightening.constant.InspectionScope;
 import com.tightening.constant.PrerequisiteType;
+import com.tightening.dto.BarCodeRuleDetailItem;
 import com.tightening.dto.PrerequisiteDetailItem;
 import com.tightening.entity.BarCodeMatchingRule;
 import com.tightening.entity.InspectionTaskBinding;
@@ -91,6 +92,25 @@ public class TaskConfigValidator {
             throw e;
         } catch (Exception e) {
             log.warn("Failed to parse segments JSON for validation", e);
+        }
+    }
+
+    public void validateMaterialBarcodeSeq(List<BarCodeRuleDetailItem> rules) {
+        if (rules == null || rules.isEmpty()) return;
+
+        List<Integer> seqs = rules.stream()
+                .filter(r -> BarCodeRuleType.MATERIAL_BARCODE == r.getRuleType())
+                .map(BarCodeRuleDetailItem::getSeq)
+                .filter(s -> s != null)
+                .sorted()
+                .toList();
+
+        if (seqs.isEmpty()) return;
+        if (seqs.get(0) != 1) throw BusinessException.of("barcode.seq_not_sequential");
+        for (int i = 1; i < seqs.size(); i++) {
+            if (seqs.get(i) != seqs.get(i - 1) + 1) {
+                throw BusinessException.of("barcode.seq_not_sequential");
+            }
         }
     }
 

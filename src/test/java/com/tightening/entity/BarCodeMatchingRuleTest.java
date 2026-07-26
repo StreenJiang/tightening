@@ -16,7 +16,6 @@ class BarCodeMatchingRuleTest {
         original.setName("Barcode Rule A");
         original.setProductTaskId(100L);
         original.setRuleType(2);
-        original.setPartNumber("PN-12345");
         original.setExpectedLength(20);
         original.setSegments("[{\"s\":3,\"e\":10,\"v\":\"ABC\"}]");
         original.setSeq(1);
@@ -27,7 +26,6 @@ class BarCodeMatchingRuleTest {
         assertThat(restored.getName()).isEqualTo("Barcode Rule A");
         assertThat(restored.getProductTaskId()).isEqualTo(100L);
         assertThat(restored.getRuleType()).isEqualTo(2);
-        assertThat(restored.getPartNumber()).isEqualTo("PN-12345");
         assertThat(restored.getExpectedLength()).isEqualTo(20);
         assertThat(restored.getSegments()).isEqualTo("[{\"s\":3,\"e\":10,\"v\":\"ABC\"}]");
         assertThat(restored.getSeq()).isEqualTo(1);

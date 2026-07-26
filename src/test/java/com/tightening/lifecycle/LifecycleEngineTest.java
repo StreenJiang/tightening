@@ -134,7 +134,7 @@ class LifecycleEngineTest {
             .build();
 
         engine.start(ctx);
-        engine.postMessage(new InboundCommand.TriggerRequest(null, null));
+        engine.postMessage(new InboundCommand.TriggerRequest());
         assertThat(latch.await(3, TimeUnit.SECONDS)).isTrue();
         engine.postMessage(new EngineInternal.Faulted("stop"));
     }

@@ -112,7 +112,7 @@ class LifecycleEngineFactoryTest {
         testEngine.onTriggered(mId -> triggered.countDown());
         testEngine.onFaulted(reason -> faulted.countDown());
         testEngine.start(testEngine.getContext());
-        testEngine.postMessage(new InboundCommand.TriggerRequest(null, null));
+        testEngine.postMessage(new InboundCommand.TriggerRequest());
 
         assertThat(faulted.await(3, TimeUnit.SECONDS))
                 .as("onFaulted should fire when productCode missing but rule exists")

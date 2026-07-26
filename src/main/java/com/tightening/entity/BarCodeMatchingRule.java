@@ -18,7 +18,6 @@ public class BarCodeMatchingRule extends BaseEntity {
     private String name;
     private Long productTaskId;
     private Integer ruleType;
-    private String partNumber;
     private Integer expectedLength;
     private String segments;
     private Integer seq;

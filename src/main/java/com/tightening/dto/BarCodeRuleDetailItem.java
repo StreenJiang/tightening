@@ -15,7 +15,6 @@ import lombok.experimental.Accessors;
 public class BarCodeRuleDetailItem extends BaseDTO {
     private String name;
     private BarCodeRuleType ruleType;
-    private String partNumber;
     private Integer expectedLength;
     private String segments;
     private Integer seq;

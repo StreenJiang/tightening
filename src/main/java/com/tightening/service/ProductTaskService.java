@@ -236,6 +236,13 @@ public class ProductTaskService extends ServiceImpl<ProductTaskMapper, ProductTa
         List<BarCodeRuleDetailItem> allRules = collectAllBarcodeRules(dto);
         validateNoDuplicateBarcodeRules(dto);
         BarcodeDiffResult barcodeResult = diffBarcodeRules(taskId, allRules);
+        validator.validateMaterialBarcodeSeq(
+            dto.getBarcodeRules() != null
+                ? dto.getBarcodeRules().stream()
+                    .filter(r -> BarCodeRuleType.MATERIAL_BARCODE == r.getRuleType())
+                    .toList()
+                : List.of()
+        );
         validator.validateBarcodeRules(barcodeResult.rules());
 
         diffPrerequisites(taskId, dto.getPrerequisites(), barcodeResult);

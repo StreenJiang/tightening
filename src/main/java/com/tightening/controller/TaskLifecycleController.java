@@ -1,5 +1,7 @@
 package com.tightening.controller;
 
+import com.tightening.constant.Stage;
+import com.tightening.constant.SubState;
 import com.tightening.dto.*;
 import com.tightening.entity.ProductBolt;
 import com.tightening.entity.ProductTask;
@@ -14,7 +16,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -52,27 +53,29 @@ public class TaskLifecycleController {
     public ResponseEntity<ApiResponse<BarcodeValidationResult>> validatePartsBarcode(
             @PathVariable Long id,
             @RequestBody ValidatePartsBarcodeRequest req) {
-        return validateBarcode(id, req, "barcode.validate_product_first",
-                ctx -> ctx.addPartsCode(req.partsCode()));
+        var engine = orchestrator.getActiveEngine(id)
+                .orElseThrow(() -> BusinessException.of("barcode.validate_product_first"));
+        var ctx = engine.getContext();
+        int alreadyMatchedCount = ctx.getPartsCodes() != null ? ctx.getPartsCodes().size() : 0;
+        try {
+            barcodeService.validateTaskPartsCode(id, req.partsCode(), alreadyMatchedCount);
+        } catch (BusinessException e) {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    BarcodeValidationResult.fail(e.getErrorCode())));
+        }
+        ctx.addPartsCode(req.partsCode());
+        return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.pass()));
     }
 
     @PostMapping("/{id}/validate-bolt-barcode")
     public ResponseEntity<ApiResponse<BarcodeValidationResult>> validateBoltBarcode(
             @PathVariable Long id,
             @RequestBody ValidatePartsBarcodeRequest req) {
-        return validateBarcode(id, req, "task.engine_not_created",
-                ctx -> ctx.setPartsCodeForCurrentBolt(req.partsCode()));
-    }
-
-    private ResponseEntity<ApiResponse<BarcodeValidationResult>> validateBarcode(
-            Long id, ValidatePartsBarcodeRequest req,
-            String engineMissingMsg,
-            Consumer<TaskContext> onPass) {
         var engine = orchestrator.getActiveEngine(id)
-                .orElseThrow(() -> BusinessException.of(engineMissingMsg));
-        boolean pass = barcodeService.validatePartsCode(id, req.partsCode());
+                .orElseThrow(() -> BusinessException.of("task.engine_not_created"));
+        boolean pass = barcodeService.validateBoltPartsCode(id, req.partsCode());
         if (pass) {
-            onPass.accept(engine.getContext());
+            engine.getContext().setPartsCodeForCurrentBolt(req.partsCode());
             return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.pass()));
         }
         return ResponseEntity.ok(ApiResponse.ok(
@@ -80,13 +83,11 @@ public class TaskLifecycleController {
     }
 
     @PostMapping("/{id}/trigger")
-    public ResponseEntity<ApiResponse<String>> trigger(
-            @PathVariable Long id,
-            @RequestBody TriggerRequestDto req) {
+    public ResponseEntity<ApiResponse<String>> trigger(@PathVariable Long id) {
         if (orchestrator.getActiveEngine(id).isEmpty()) {
             throw BusinessException.of("task.engine_not_created");
         }
-        orchestrator.startEngine(id, req.productCode(), req.partsCodes());
+        orchestrator.startEngine(id);
         return ResponseEntity.ok()
                 .body(ApiResponse.ok("trigger request accepted"));
     }
@@ -110,7 +111,9 @@ public class TaskLifecycleController {
         }
         var engine = engineOpt.get();
         TaskContext ctx = engine.getContext();
-        String status = engine.isAlive() ? "running" : "finished";
+        String status = engine.isAlive() ? "running"
+                : (ctx != null && ctx.getCurrentSubState() == SubState.FAULTED) ? "faulted"
+                : "finished";
         String stage = ctx != null && ctx.getCurrentStage() != null
                 ? ctx.getCurrentStage().name() : null;
         String subState = ctx != null && ctx.getCurrentSubState() != null

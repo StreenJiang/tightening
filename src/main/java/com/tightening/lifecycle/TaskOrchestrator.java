@@ -94,8 +94,7 @@ public class TaskOrchestrator {
         engine.onCompleted(recordId -> cleanup(taskId));
 
         engine.onFaulted(reason -> {
-            cleanup(taskId);
-            log.warn("Task {} trigger faulted: {}", taskId, reason);
+            log.warn("Task {} faulted: {}", taskId, reason);
         });
 
         engine.onPipelineEvent((type, data) -> sseService.emitWorkplace(type, data));
@@ -110,13 +109,13 @@ public class TaskOrchestrator {
     }
 
     /** 启动已创建的引擎 → 启动 actor → 发送 TriggerRequest。 */
-    public void startEngine(Long taskId, String productCode, List<String> partsCodes) {
+    public void startEngine(Long taskId) {
         LifecycleEngine engine = activeEngines.get(taskId);
         if (engine == null) {
             throw new IllegalStateException("No engine for task " + taskId);
         }
         engine.start(engine.getContext());
-        engine.postMessage(new InboundCommand.TriggerRequest(productCode, partsCodes));
+        engine.postMessage(new InboundCommand.TriggerRequest());
         log.info("Task {} trigger posted", taskId);
     }
 
@@ -126,7 +125,7 @@ public class TaskOrchestrator {
         if (engine == null) {
             return null;
         }
-        startEngine(task.getId(), productCode, partsCodes);
+        startEngine(task.getId());
         return engine;
     }
 

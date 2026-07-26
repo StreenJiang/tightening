@@ -95,7 +95,7 @@ public class LifecycleEngineFactory {
 
         List<TriggerCapability> triggerCaps = List.of(
             new ProductBarCodeCheck(barCodeMatchingRuleService),
-            new PartsBarCodeMatching(barCodeMatchingRuleService),
+            new PartsBarCodeMatching(barCodeMatchingRuleService, partsBarcodeService),
             new SkipScrewCheck()
         );
 

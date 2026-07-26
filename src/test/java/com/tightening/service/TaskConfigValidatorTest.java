@@ -2,6 +2,7 @@ package com.tightening.service;
 
 import com.tightening.constant.BarCodeRuleType;
 import com.tightening.constant.PrerequisiteType;
+import com.tightening.dto.BarCodeRuleDetailItem;
 import com.tightening.dto.PrerequisiteDetailItem;
 import com.tightening.entity.BarCodeMatchingRule;
 import com.tightening.entity.ProductTask;
@@ -110,6 +111,64 @@ class TaskConfigValidatorTest {
         void nullListNoOp() {
             assertThatCode(() -> validator.validateBarcodeRules(null))
                 .doesNotThrowAnyException();
+        }
+    }
+
+    @Nested
+    @DisplayName("validateMaterialBarcodeSeq")
+    class ValidateMaterialBarcodeSeq {
+
+        @Test
+        @DisplayName("空列表 → 通过")
+        void emptyListPasses() {
+            assertThatCode(() -> validator.validateMaterialBarcodeSeq(List.of()))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("无 MATERIAL_BARCODE 规则 → 通过")
+        void onlyProductTracePasses() {
+            var rules = List.of(
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.PRODUCT_TRACE).setSeq(10)
+            );
+            assertThatCode(() -> validator.validateMaterialBarcodeSeq(rules))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("seq 从 1 开始连续 → 通过")
+        void sequentialPasses() {
+            var rules = List.of(
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(1),
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(2),
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(3)
+            );
+            assertThatCode(() -> validator.validateMaterialBarcodeSeq(rules))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("seq 不从 1 开始 → 抛异常")
+        void notStartingFromOneThrows() {
+            var rules = List.of(
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(2),
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(3)
+            );
+            assertThatThrownBy(() -> validator.validateMaterialBarcodeSeq(rules))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode").isEqualTo("barcode.seq_not_sequential");
+        }
+
+        @Test
+        @DisplayName("seq 不连续 → 抛异常")
+        void nonConsecutiveThrows() {
+            var rules = List.of(
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(1),
+                new BarCodeRuleDetailItem().setRuleType(BarCodeRuleType.MATERIAL_BARCODE).setSeq(3)
+            );
+            assertThatThrownBy(() -> validator.validateMaterialBarcodeSeq(rules))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode").isEqualTo("barcode.seq_not_sequential");
         }
     }
 

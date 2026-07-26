@@ -1,6 +1,5 @@
 package com.tightening.controller;
 
-import com.tightening.constant.Stage;
 import com.tightening.constant.SubState;
 import com.tightening.dto.*;
 import com.tightening.entity.ProductBolt;
@@ -47,7 +46,7 @@ public class TaskLifecycleController {
             return ResponseEntity.ok(ApiResponse.ok(
                     BarcodeValidationResult.wrongTask(result.suggestedTaskId())));
         }
-        return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.notMatched()));
+        throw BusinessException.of("barcode.product_not_matched");
     }
 
     @PostMapping("/{id}/validate-parts-barcode")
@@ -58,12 +57,7 @@ public class TaskLifecycleController {
                 .orElseThrow(() -> BusinessException.of("barcode.validate_product_first"));
         var ctx = engine.getContext();
         int alreadyMatchedCount = ctx.getPartsCodes() != null ? ctx.getPartsCodes().size() : 0;
-        try {
-            barcodeService.validateTaskPartsCode(id, req.partsCode(), alreadyMatchedCount);
-        } catch (BusinessException e) {
-            return ResponseEntity.ok(ApiResponse.ok(
-                    BarcodeValidationResult.fail(e.getErrorCode())));
-        }
+        barcodeService.validateTaskPartsCode(id, req.partsCode(), alreadyMatchedCount);
         ctx.addPartsCode(req.partsCode());
         return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.pass()));
     }
@@ -79,8 +73,7 @@ public class TaskLifecycleController {
             engine.getContext().setPartsCodeForCurrentBolt(req.partsCode());
             return ResponseEntity.ok(ApiResponse.ok(BarcodeValidationResult.pass()));
         }
-        return ResponseEntity.ok(ApiResponse.ok(
-                BarcodeValidationResult.fail("barcode.material_not_matched")));
+        throw BusinessException.of("barcode.material_not_matched");
     }
 
     @PostMapping("/{id}/trigger")

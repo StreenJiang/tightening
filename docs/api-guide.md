@@ -13,21 +13,23 @@ API 路由表、请求/响应字段结构直接从 Controller 和 DTO 文件中�
 ```json
 {
   "code": 200,
+  "errorCode": null,
   "message": "ok",
   "data": { ... }
 }
 ```
 
-| 场景 | code | message | data |
-|---|---|---|---|
-| 成功 | 200 | "ok" | 业务数据 |
-| 失败 | 500 | 错误描述 | null |
+| 场景 | code | errorCode | message | data |
+|---|---|---|---|---|
+| 成功 | 200 | null | "ok" | 业务数据 |
+| 失败 | 4xx/5xx | `"task.name.duplicate"` | 本地化错误描述 | null |
 
 **关键约定：**
 
 - **业务失败也返回 HTTP 200**。前端必须读取 `code` 字段判断成败，不能依赖 HTTP 状态码
-- 成功时 `data` 为业务数据（可能为 null）
-- 失败时 `data` 为 null，`message` 为错误信息
+- 成功时 `data` 为业务数据（可能为 null），`errorCode` 为 null
+- 失败时 `data` 为 null，`errorCode` 为语言无关的错误标识（见下方 [10. errorCode 与 i18n](#10-errorcode-与-i18n)），`message` 为服务端按请求 locale 返回的本地化文案
+- 所有业务异常通过 `BusinessException` 统一抛出，由 `GlobalExceptionHandler` 转为标准 `ApiResponse.fail()`
 
 ---
 
@@ -74,67 +76,59 @@ API 路由表、请求/响应字段结构直接从 Controller 和 DTO 文件中�
 - **单连接模式**：后端同一时间只维护一个 SSE 连接。新连接建立时，旧连接会被静默关闭。前端不需要也不能开多个 SSE 连接
 - **不需要传 taskId 参数**：事件流是全局的，不是按 task 过滤
 - **30 秒心跳**：后端每 30 秒发送一次 keepalive comment（`:` 开头），前端可忽略或用做连接存活检测
+- **关闭时立即 complete**：应用 shutdown 时所有活跃 SSE emitter 立即 complete，不会阻塞停止过程
 
 **事件类型：**
 
-| Event Name | 用途 | Payload 类型 |
+| Event Name | 用途 | 说明 |
 |---|---|---|
-| `WORKPLACE_STATUS` | 工位状态变化（锁定/解锁、锁原因） | `SseEvent<WorkplaceStatusPayload>` |
-| `TIGHTENING_DATA` | 拧紧数据到达 | `SseEvent<TighteningDataDTO>` |
-| `DEVICE_STATUS` | 设备状态变化 | `SseEvent<...>` |
+| `task:state` | 任务/工位状态变化 | 锁定/解锁、锁原因、引擎生命周期状态 |
+| `bolt:state` | 螺栓状态变化 | 单颗螺栓的拧紧进度和结果 |
+| `curve:data` | 曲线数据到达 | 扭矩/角度采样序列 |
+| `device:status` | 设备连接状态变化 | 设备上线/下线/降级 |
 
-**SSE 事件数据格式：**
-
-```json
-{
-  "type": "WORKPLACE_STATUS",
-  "payload": { ... },
-  "timestamp": "2026-07-20T10:30:00"
-}
-```
-
-`WorkplaceStatusPayload` 结构：
-
-```json
-{
-  "status": "LOCKED",
-  "lockReasons": {
-    "barcodeRequired": "请录入物料码",
-    "pSetSending": "程序号下发中"
-  }
-}
-```
-
-`lockReasons` 是一个 `Map<String, String>`，key 为 `LockReason.key`，value 为中文显示名。
+`task:state` payload 中 `lockReasons` 是一个 `Map<String, String>`，key 为锁原因标识，value 为本地化显示名。
 
 **LockReason 完整映射：**
 
-| key | 中文显示名 | 含义 |
-|---|---|---|
-| `pSetSending` | 程序号下发中 | 正在向工具发送程序号 |
-| `arrangerPositioning` | 送钉中 | 自动送钉装置定位中 |
-| `socketSelecting` | 套筒选择中 | 自动套筒选择中 |
-| `barcodeRequired` | 请录入物料码 | 需要扫码验证物料 |
-| `adminConfirm` | 需管理员确认 | 需要管理员手动确认 |
+| key | 含义 |
+|---|---|
+| `pSetSending` | 正在向工具发送程序号 |
+| `arrangerPositioning` | 自动送钉装置定位中 |
+| `socketSelecting` | 自动套筒选择中 |
+| `barcodeRequired` | 需要扫码验证物料 |
+| `adminConfirm` | 需要管理员手动确认 |
 
 ---
 
 ## 4. Task 调用时序
 
-任务执行流程必须按以下顺序调用：
+任务执行流程按以下顺序调用：
 
 ```
-1. POST /api/tasks/{id}/validate-product-barcode   → 验证产品追溯码
-2. POST /api/tasks/{id}/validate-parts-barcode      → 验证物料码
-3. POST /api/tasks/{id}/trigger                      → 触发任务开始执行
-4. GET  /api/events                                     → 通过 SSE 监控执行状态
+1. POST /api/tasks/{id}/validate-product-barcode   → 验证产品追溯码，匹配成功时自动 createEngine
+2. POST /api/tasks/{id}/validate-parts-barcode      → 验证任务级物料码（可多次调用逐条追加）
+3. POST /api/tasks/{id}/validate-bolt-barcode       → 验证螺栓级物料码（可选，运行时按需调用）
+4. POST /api/tasks/{id}/trigger                      → 触发引擎启动，进入 pipeline 执行
+5. GET  /api/events                                     → 通过 SSE 监控执行状态
 ```
+
+**其他端点：**
+
+| 端点 | 用途 |
+|---|---|
+| `POST /api/tasks/{id}/interrupt` | 中断运行中的任务 |
+| `GET /api/tasks/{id}/status` | 查询当前任务状态（idle/running/finished/faulted） |
 
 **注意事项：**
 
-- 步骤 1 和 2 可以跳过（如果不需要扫码验证），但 trigger 前必须先 create 任务
-- `trigger` 有**幂等保护**：已 active 的 task 再次 trigger 会返回失败
-- trigger 成功后通过 SSE `WORKPLACE_STATUS` 事件跟踪工位状态变化
+- 步骤 1 创建 Engine（不启动），重扫产品码时覆盖旧 Engine
+- 步骤 2-3 要求 Engine 已存在，否则返回 `barcode.validate_product_first` / `task.engine_not_created`
+- 步骤 2 可多次调用以追加多个物料码
+- 步骤 3 为运行时校验——引擎运行到需要螺栓物料码的阶段时，前端扫码调用此端点，通过后引擎继续推进
+- `trigger` 启动 Actor 线程并投递 TriggerRequest，已 active 的 task 再次 trigger 返回 `task.already_active`
+- `trigger` pipeline 校验失败返回具体 `errorCode`（如 `barcode.product_not_matched`），需在 trigger 前做足前端校验
+- trigger 成功后通过 SSE `task:state` 事件跟踪工位状态变化
 
 ---
 
@@ -144,16 +138,28 @@ API 路由表、请求/响应字段结构直接从 Controller 和 DTO 文件中�
 
 | result | 含义 | 有用字段 |
 |---|---|---|
-| `MATCHED` | 匹配成功 | - |
-| `WRONG_MISSION` | 条码属于另一个任务 | `suggestedTaskId` — 建议跳转的任务 ID |
-| `NOT_MATCHED` | 条码不匹配任何任务 | `reason` — 失败原因 |
+| `MATCHED` | 匹配成功，Engine 已自动创建 | - |
+| `WRONG_TASK` | 条码属于另一个任务 | `suggestedTaskId` — 建议跳转的任务 ID |
 
-### 物料码验证（validate-parts-barcode）
+不匹配任何规则时返回 HTTP 200 + `errorCode: "barcode.product_not_matched"`（`ApiResponse.fail` 格式，data 为 null）。
+
+### 任务级物料码验证（validate-parts-barcode）
 
 | result | 含义 | 有用字段 |
 |---|---|---|
-| `PASS` | 验证通过 | - |
-| `FAIL` | 验证失败 | `reason` — 失败原因 |
+| `PASS` | 验证通过，已追加到 context | - |
+
+验证失败时返回 HTTP 200 + 对应 `errorCode`（如 `barcode.material_not_matched`）。
+
+要求 Engine 已存在（先调 validate-product-barcode），否则返回 `barcode.validate_product_first`。
+
+### 螺栓级物料码验证（validate-bolt-barcode）
+
+| result | 含义 | 有用字段 |
+|---|---|---|
+| `PASS` | 验证通过，已写入当前螺栓 | - |
+
+验证失败时返回 HTTP 200 + 对应 `errorCode`。要求 Engine 已存在且引擎处于运行中。
 
 ---
 
@@ -197,3 +203,44 @@ API 路由表、请求/响应字段结构直接从 Controller 和 DTO 文件中�
 |---|---|---|
 | `LoginController` | `POST /api/login` | 硬编码测试数据，无实际认证逻辑 |
 | `DeviceController` | `/api/devices/*` | 测试用未完成品，响应格式不同于其他 API |
+
+---
+
+## 10. errorCode 与 i18n
+
+### 概述
+
+后端采用 errorCode 驱动的国际化方案：所有业务异常通过 `BusinessException` 抛出，由 `GlobalExceptionHandler`（`com.tightening.i18n` 包）统一拦截转为 `ApiResponse.fail()` 响应。
+
+### ApiResponse 中的 errorCode
+
+失败响应的 `errorCode` 字段为语言无关的点分标识字符串：
+
+```json
+{
+  "code": 400,
+  "errorCode": "task.name.duplicate",
+  "message": "Task 名称已存在",
+  "data": null
+}
+```
+
+格式为 `模块.实体.问题描述`（如 `task.name.duplicate`、`device.cmd.timeout`、`barcode.product_not_matched`）。可带参数：`barcode.segment_not_enough:2,5`。
+
+### 前端处理建议
+
+- **展示**：直接使用 `message` 字段——服务端已按请求 locale 返回本地化文案
+- **特殊逻辑**：如需对特定错误做分支处理（如条码不匹配时高亮对应输入框），通过 `errorCode` 精确匹配，**不要**用 `message` 字符串匹配
+- **上报/日志**：记录 `errorCode` 而非 `message`，便于跨语言检索
+
+### HTTP 状态码约定
+
+| HttpStatus | 工厂方法 | 典型场景 |
+|---|---|---|
+| 400 | `BusinessException.of()` | 业务校验失败（条码不匹配、格式错误等） |
+| 404 | `BusinessException.notFound()` | 实体不存在（task/device 未找到） |
+| 409 | `BusinessException.conflict()` | 状态冲突（重复激活、名称重复等） |
+
+### 持久化字段中的 errorCode
+
+`TaskRecord.faultMessage` 和 `export_task.error_message` 等持久化字段存储纯 errorCode 字符串（格式 `errorCode` 或 `errorCode:arg1,arg2`），不含本地化文案。前端展示时需自行翻译或调用 API 获取本地化消息。

@@ -61,6 +61,7 @@ netty/protocol/       Netty 帧编解码器（Atlas / FIT / 速动 X7 三种协�
 mapper/               MyBatis-Plus Mapper
 entity/               JPA 实体（TighteningData, CurveData, Device, TaskRecord, BoltDeviceBinding 等）
 dto/                  数据传输对象
+i18n/                 国际化与异常处理（Messages, BusinessException, GlobalExceptionHandler）
 constant/             枚举常量（含 atlas/ fit/ sudongx7/ 子包）
 judgment/             拧紧结果判定策略（AtlasJudgment, FitJudgment, SudongJudgment）
 config/               配置类（DeviceConfig, FitConfig, ToolCommonConfig, JudgmentConfig, NettyConfig）
@@ -175,14 +176,18 @@ DeviceChangeEvent 发布（事务提交后）
 ### 7. 任务生命周期引擎
 
 ```
-用户触发 → POST /api/task-lifecycle/trigger {productCode, partsCode}
-  → TaskOrchestrator.createEngine() → LifecycleEngineFactory 组装
+用户扫码/输入 → POST /api/tasks/{id}/validate-product-barcode {productCode}
+  → 规则校验产品码 → 通过则 TaskOrchestrator.createEngine()（不启动 actor）
+  → POST /api/tasks/{id}/validate-parts-barcode {partsCode}（可多次，逐条追加物料码）
+  → POST /api/tasks/{id}/validate-bolt-barcode {partsCode}（运行时按需，写入当前螺栓）
+  → POST /api/tasks/{id}/trigger → handleTriggerRequest 等值对比
   → LifecycleEngine.start(ctx) → Actor 线程启动
-  → TriggerCapability 管道执行（产品条码校验、零件条码匹配、工位配置检查等）
+  → TriggerCapability 管道执行（产品条码校验、零件条码匹配、SkipScrew 检查等）
   → 通过后进入 VALIDATION → OPERATION → FINALIZATION 阶段
   → 每个阶段/子状态执行对应的 Capability 列表
   → 拧紧数据到达（TIGHTENING_RECEIVED 等待点）→ advancePipeline()
-  → 完成或失败 → onCompleted / onFaulted 回调 → SSE 推送状态
+  → 完成或失败 → onCompleted / onActivationFailed / onFaulted 回调 → SSE 推送状态
+  → POST /api/tasks/{id}/interrupt → 可中断运行中任务 → markFaulted
 ```
 
 ### 8. 拧紧数据路由
@@ -220,6 +225,7 @@ InBoundHandler 解析帧 → ToolHandler.handleTighteningData(dto, channel)
 - **Capability 模式** — 每个管道步骤作为独立 Capability（`precondition → execute → onError`），可组合、可排序
 - **崩溃恢复** — 每个管道推进步保存 `ContextCheckpoint` 到 DB，Actor 线程 uncaught exception 自动 markFaulted
 - **事件驱动导出** — `ExportTaskCreatedEvent` 事务后异步处理，解耦数据存储与导出
+- **统一异常处理** — `BusinessException` 携带 errorCode + HttpStatus，`GlobalExceptionHandler` 统一拦截转为 `ApiResponse.fail()`，API 层不再分散 try-catch
 
 ### TODO / 待完善
 1. `connectToChannel` 重连逻辑：TODO 注释标注重连需完善（目前简单 schedule 递归）
@@ -289,7 +295,7 @@ Flyway 迁移文件（`src/main/resources/db/migration/`）：
 - 使用 Lombok（`@Data`, `@Slf4j`, `@Getter`）
 - 日志级别：`com.tightening: DEBUG`，`io.netty: WARN`
 - 驼峰转换：`map-underscore-to-camel-case: true`
-- Controller 路径：`/api/devices`, `/api/login` 等，只用 POST
+- Controller 路径：`/api/devices`, `/api/login` 等，主要使用 POST，查询类端点可用 GET（如 `/api/tasks/{id}/status`）
 - 异步响应使用 `DeferredResult` + `CompletableFuture`
 - **严禁全限定类名**：禁止在方法体内使用 `com.foo.bar.SomeClass` 或 `java.util.List` 等全限定名直接声明/接收类型。所有类型必须通过文件顶部的 `import` 语句导入，方法体内只用短名。唯一例外是同一个类名存在多个版本冲突且无法重命名时（极少见）
 

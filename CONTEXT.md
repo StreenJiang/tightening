@@ -100,6 +100,10 @@ _Avoid_: 任务状态、完成状态、JobStatus
 语言无关的错误标识字符串，格式为 `模块.实体.问题描述`（如 `task.name.duplicate`、`device.cmd.timeout`）。API 响应中与本地化 message 同时返回，持久化字段（`TaskRecord.faultMessage`、`export_task.error_message`）中单独存储。详情见 `docs/superpowers/specs/2026-07-24-i18n-design.md`。
 _Avoid_: 错误编号、状态码
 
+**BusinessException（业务异常）**:
+统一的业务异常类（`com.tightening.i18n.BusinessException`），携带 errorCode、格式化参数和 HttpStatus。由 `GlobalExceptionHandler` 拦截后转为 `ApiResponse.fail()` 标准响应。提供三个工厂方法：`of(errorCode)` → 400、`notFound(errorCode)` → 404、`conflict(errorCode)` → 409。controller 和 service 层直接 throw，不在方法签名中声明。`toPersistenceString(Throwable)` 静态方法将异常转为持久化格式（`errorCode` 或 `errorCode:arg1,arg2`），供 `faultMessage` 写入用。
+_Avoid_: 错误封装、异常包装器
+
 **TighteningResultType（拧紧结果类型）**:
 区分操作是拧紧 TIGHTENING(1) 还是松开 LOOSENING(2)。
 _Avoid_: 操作类型、拧紧方向
@@ -272,8 +276,12 @@ _Avoid_: 导出队列表、异步任务表
 _Avoid_: 判定器、结果解释器
 
 **Task Activation（任务激活）**:
-分三步激活。产品码校验（`validate-product-barcode`）：规则校验产品码 → 通过则创建引擎（不启动），重扫时覆盖旧引擎。物料码校验（`validate-parts-barcode`）：引擎须已存在，逐条校验物料码并增量追加到 context。触发（`trigger`）：等值对比前端回传码与 context 已存码，通过后启动引擎 actor 线程，进入 trigger pipeline 规则校验保底。条码来源（扫码枪/手动输入/PLC）是前端的事，后端不区分。
+分步激活。产品码校验（`validate-product-barcode`）：规则校验产品码 → 通过则创建引擎（不启动），重扫时覆盖旧引擎。物料码校验（`validate-parts-barcode`）：引擎须已存在，逐条校验物料码并增量追加到 context，可多次调用来追加多个物料码。螺栓物料码校验（`validate-bolt-barcode`）：运行时按需调用——引擎推进到需要螺栓物料码的阶段时，前端扫码调用此端点，通过后引擎恢复推进。触发（`trigger`）：前端回传码与 context 已存码等值对比，通过后启动引擎 actor 线程，进入 trigger pipeline 规则校验保底。条码来源（扫码枪/手动输入/PLC）是前端的事，后端不区分。
 _Avoid_: 激活信号、启动事件
+
+**Interrupt（任务中断）**:
+主动终止运行中任务的操作。用户通过 `/api/tasks/{id}/interrupt` 触发，引擎 actor 线程收到消息后执行中断清理并 markFaulted。与 Activation Failed 的区别：Interrupt 是运行中的人为终止，Activation Failed 是启动前的自动校验失败。
+_Avoid_: 停止、取消、abort
 
 **Trigger Pipeline（触发管道）**:
 引擎 pre-VALIDATION 的独立管道。`handleTriggerRequest` 先做等值对比（前端回传码 vs context 已存码），通过后由 `executeTriggerPipeline()` 驱动 TriggerCapability 链做规则校验保底（ProductBarCodeCheck → PartsBarCodeMatching → SkipScrewCheck）。

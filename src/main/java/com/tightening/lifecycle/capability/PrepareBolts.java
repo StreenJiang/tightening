@@ -20,7 +20,7 @@ public class PrepareBolts implements Capability {
     public CapabilityResult execute(TaskContext ctx) {
         if (ctx.getBoltConfigs() == null || ctx.getBoltConfigs().isEmpty()) {
             log.warn("No bolts configured for task {}", ctx.getProductTaskId());
-            return CapabilityResult.fail("未配置螺栓");
+            return CapabilityResult.fail("capability.no_bolts");
         }
         int count = ctx.getBoltConfigs().size();
         BoltState[] states = new BoltState[count];

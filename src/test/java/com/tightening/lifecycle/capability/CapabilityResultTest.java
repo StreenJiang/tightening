@@ -20,19 +20,19 @@ class CapabilityResultTest {
     }
 
     @Test
-    @DisplayName("fail 携带原因")
+    @DisplayName("fail 携带错误码")
     void failCarriesReason() {
         CapabilityResult r = CapabilityResult.fail("test reason");
         assertThat(r.isFail()).isTrue();
-        assertThat(r.failReason()).isEqualTo("test reason");
+        assertThat(r.errorCode()).isEqualTo("test reason");
     }
 
     @Test
-    @DisplayName("无参 fail reason 为 null")
+    @DisplayName("无参 fail errorCode 为 null")
     void failWithoutReasonHasNullReason() {
         CapabilityResult r = CapabilityResult.fail();
         assertThat(r.isFail()).isTrue();
-        assertThat(r.failReason()).isNull();
+        assertThat(r.errorCode()).isNull();
     }
 
     @Test

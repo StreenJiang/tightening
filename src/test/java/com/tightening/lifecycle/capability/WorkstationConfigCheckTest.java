@@ -71,7 +71,7 @@ class WorkstationConfigCheckTest {
                 .build();
         CapabilityResult result = cap.execute(ctx);
         assertThat(result.isFail()).isTrue();
-        assertThat(result.failReason()).isEqualTo("设备未就绪，无法启动任务");
+        assertThat(result.errorCode()).isEqualTo("capability.device_not_ready");
     }
 
     @Test
@@ -86,7 +86,7 @@ class WorkstationConfigCheckTest {
                 .build();
         CapabilityResult result = cap.execute(ctx);
         assertThat(result.isFail()).isTrue();
-        assertThat(result.failReason()).isEqualTo("设备未就绪，无法启动任务");
+        assertThat(result.errorCode()).isEqualTo("capability.device_not_ready");
     }
 
     @Test
@@ -101,7 +101,7 @@ class WorkstationConfigCheckTest {
                 .build();
         CapabilityResult result = cap.execute(ctx);
         assertThat(result.isFail()).isTrue();
-        assertThat(result.failReason()).isEqualTo("任务数据缺失");
+        assertThat(result.errorCode()).isEqualTo("capability.task_data_missing");
     }
 
     @Test

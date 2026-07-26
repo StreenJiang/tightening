@@ -99,6 +99,11 @@ public class TaskOrchestrator {
             cleanup(taskId);
         });
 
+        engine.onActivationFailed(reason -> {
+            log.warn("Task {} activation failed: {}", taskId, reason);
+            cleanup(taskId);
+        });
+
         engine.onPipelineEvent((type, data) -> sseService.emitWorkplace(type, data));
 
         LifecycleEngine prev = activeEngines.putIfAbsent(taskId, engine);

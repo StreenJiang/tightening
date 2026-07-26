@@ -3,7 +3,6 @@ package com.tightening.lifecycle.capability;
 import com.tightening.constant.BarCodeRuleType;
 import com.tightening.entity.BarCodeMatchingRule;
 import com.tightening.entity.ProductTask;
-import com.tightening.i18n.BusinessException;
 import com.tightening.lifecycle.TaskContext;
 import com.tightening.service.BarCodeMatchingRuleService;
 import com.tightening.service.BoltPartsBarcodeService;
@@ -18,7 +17,6 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,7 +47,7 @@ class PartsBarCodeMatchingTest {
     }
 
     @Test
-    @DisplayName("有规则 + partsCodes 为空 → 抛 BusinessException")
+    @DisplayName("有规则 + partsCodes 为空 → 返回 Fail")
     void rulePresentNoCode() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
@@ -60,9 +58,9 @@ class PartsBarCodeMatchingTest {
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"MAT\"}]")));
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
 
-        assertThatThrownBy(() -> cap.execute(ctx))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo("barcode.material_code_required");
+        CapabilityResult result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.errorCode()).isEqualTo("barcode.material_code_required");
     }
 
     @Test
@@ -98,7 +96,7 @@ class PartsBarCodeMatchingTest {
     }
 
     @Test
-    @DisplayName("task 规则数量 ≠ partsCodes 数量 → 抛异常")
+    @DisplayName("task 规则数量 ≠ partsCodes 数量 → 返回 Fail")
     void ruleCountMismatch() {
         var ctx = TaskContext.builder()
                 .productTaskId(1L).taskData(new ProductTask())
@@ -116,8 +114,8 @@ class PartsBarCodeMatchingTest {
         when(ruleService.listByTaskId(1L)).thenReturn(List.of(rule1, rule2));
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
 
-        assertThatThrownBy(() -> cap.execute(ctx))
-                .isInstanceOf(BusinessException.class);
+        CapabilityResult result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
     }
 
     @Test
@@ -140,5 +138,24 @@ class PartsBarCodeMatchingTest {
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
 
         assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
+    }
+
+    @Test
+    @DisplayName("有规则 + 某个 partsCode 不匹配 → 返回 Fail")
+    void ruleNotMatch() {
+        var ctx = TaskContext.builder()
+                .productTaskId(1L).taskData(new ProductTask())
+                .partsCodes(List.of("XYZ999")).build();
+        var rule = new BarCodeMatchingRule();
+        rule.setId(1L);
+        rule.setRuleType(BarCodeRuleType.MATERIAL_BARCODE.getCode());
+        rule.setSeq(1);
+        rule.setSegments("[{\"s\":0,\"e\":3,\"v\":\"MAT\"}]");
+        when(ruleService.listByTaskId(1L)).thenReturn(List.of(rule));
+        when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
+
+        CapabilityResult result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.errorCode()).isEqualTo("barcode.material_not_matched");
     }
 }

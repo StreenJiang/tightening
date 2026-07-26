@@ -52,6 +52,7 @@ public class LifecycleEngine {
     private final ScheduledExecutorService tickScheduler = ThreadUtils.newDaemonScheduledExecutor("lifecycle-tick");
 
     private Consumer<String> onFaulted;
+    private Consumer<String> onActivationFailed;
     private Consumer<Long> onCompleted;
     private Consumer<Long> onTriggered;
     private PipelineEventListener pipelineEventListener;
@@ -74,6 +75,7 @@ public class LifecycleEngine {
     }
 
     public void onFaulted(Consumer<String> callback) { this.onFaulted = callback; }
+    public void onActivationFailed(Consumer<String> callback) { this.onActivationFailed = callback; }
     public void onCompleted(Consumer<Long> callback) { this.onCompleted = callback; }
     public void onTriggered(Consumer<Long> callback) { this.onTriggered = callback; }
     public void onPipelineEvent(PipelineEventListener listener) { this.pipelineEventListener = listener; }
@@ -136,7 +138,10 @@ public class LifecycleEngine {
         CapabilityResult triggerResult = executeTriggerPipeline(ctx);
         if (triggerResult.isFail()) {
             log.warn("Trigger pipeline failed");
-            faultAndShutdown(resolveMsg("task.trigger_validation_failed"));
+            String reason = triggerResult.errorCode() != null
+                    ? resolveMsg(triggerResult.errorCode())
+                    : resolveMsg("task.trigger_validation_failed");
+            activationFailedAndShutdown(reason);
             return;
         }
 
@@ -164,8 +169,6 @@ public class LifecycleEngine {
                     return CapabilityResult.interrupt();
                 }
                 // Pass / Skip → continue
-            } catch (BusinessException e) {
-                throw e;
             } catch (Exception e) {
                 ErrorAction action = cap.onError(ctx, e);
                 log.error("Trigger capability {} error: {}", cap.id(), e.getMessage());
@@ -282,7 +285,7 @@ public class LifecycleEngine {
             try {
                 CapabilityResult result = cap.execute(context);
                 if (result.isFail()) {
-                    handleStageFailure(cap, result.failReason());
+                    handleStageFailure(cap, result.errorCode());
                     return;
                 }
                 if (result.isSkip()) {
@@ -380,22 +383,27 @@ public class LifecycleEngine {
         }
     }
 
-    private void faultPipeline(String reason) {
+    private void emitStatusEvent(String status, String reason, Consumer<String> callback) {
         if (pipelineEventListener != null) {
-            log.info("SSE emit: faulted — {}", reason);
+            log.info("SSE emit: {} — {}", status, reason);
             pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
-                "status", "faulted",
+                "status", status,
                 "reason", reason,
                 "ts", LocalDateTime.now().toString()
             ));
         } else {
-            log.warn("SSE faulted NOT sent (no pipelineEventListener): {}", reason);
+            log.warn("SSE {} NOT sent (no pipelineEventListener): {}", status, reason);
         }
-        if (onFaulted != null) onFaulted.accept(reason);
+        if (callback != null) callback.accept(reason);
     }
 
     private void faultAndShutdown(String reason) {
-        faultPipeline(reason);
+        emitStatusEvent("faulted", reason, onFaulted);
+        shutdown();
+    }
+
+    private void activationFailedAndShutdown(String reason) {
+        emitStatusEvent("activation_failed", reason, onActivationFailed);
         shutdown();
     }
 
@@ -449,8 +457,17 @@ public class LifecycleEngine {
         }
     }
 
-    private void handleStageFailure(Capability failedCap, @Nullable String failReason) {
+    private void handleStageFailure(Capability failedCap, @Nullable String errorCode) {
         log.error("Stage failure at: {}", failedCap.id());
+        String reason = errorCode != null
+                ? resolveMsg(errorCode)
+                : resolveMsg("capability.failed", failedCap.id());
+
+        if (failedCap.stage() == Stage.VALIDATION) {
+            activationFailedAndShutdown(reason);
+            return;
+        }
+
         context.setCurrentStage(Stage.FINALIZATION);
         context.setCurrentSubState(SubState.FAULTED);
         if (context.getTaskRecord() != null && context.getTaskRecord().getId() != null) {
@@ -459,9 +476,6 @@ public class LifecycleEngine {
                 BusinessException.toErrorString("capability.failed", failedCap.id()));
         }
         saveCheckpoint("StageFailure:" + failedCap.id());
-        String reason = failReason != null
-                ? failReason
-                : resolveMsg("capability.failed", failedCap.id());
         faultAndShutdown(reason);
     }
 

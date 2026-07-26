@@ -4,7 +4,6 @@ import com.tightening.constant.BarCodeRuleType;
 import com.tightening.constant.Stage;
 import com.tightening.constant.SubState;
 import com.tightening.entity.BarCodeMatchingRule;
-import com.tightening.i18n.BusinessException;
 import com.tightening.lifecycle.TaskContext;
 import com.tightening.service.BarCodeMatchingRuleService;
 import com.tightening.service.BoltPartsBarcodeService;
@@ -46,17 +45,17 @@ public class PartsBarCodeMatching implements TriggerCapability {
         List<String> codes = ctx.getPartsCodes();
         if (codes == null || codes.isEmpty()) {
             log.warn("Task-level barcode rules configured but no partsCodes provided");
-            throw BusinessException.of("barcode.material_code_required");
+            return CapabilityResult.fail("barcode.material_code_required");
         }
         if (codes.size() != taskRules.size()) {
             log.warn("Expected {} partsCodes but got {}", taskRules.size(), codes.size());
-            throw BusinessException.of("barcode.material_not_matched");
+            return CapabilityResult.fail("barcode.material_not_matched");
         }
 
         for (int i = 0; i < codes.size(); i++) {
             if (!BarcodeMatcher.matches(taskRules.get(i), codes.get(i))) {
                 log.warn("Parts code '{}' does not match rule seq={}", codes.get(i), taskRules.get(i).getSeq());
-                throw BusinessException.of("barcode.material_not_matched");
+                return CapabilityResult.fail("barcode.material_not_matched");
             }
         }
 

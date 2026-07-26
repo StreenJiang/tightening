@@ -186,8 +186,12 @@ _Avoid_: 数据包、报文
 ## 任务生命周期
 
 **Lifecycle Engine（生命周期引擎）**:
-驱动 Task 从激活到完成的 Actor 模型引擎。每次激活创建一个实例，持有 Context（私有状态），通过 inbox 消息队列串行处理设备数据和操作员命令。生命周期结束后通过 onCompleted / onFaulted 回调通知 TaskOrchestrator。
+驱动 Task 从激活到完成的 Actor 模型引擎。每次激活创建一个实例，持有 Context（私有状态），通过 inbox 消息队列串行处理设备数据和操作员命令。生命周期结束后通过 onCompleted / onActivationFailed / onFaulted 回调通知 TaskOrchestrator。
 _Avoid_: 状态机引擎、流程引擎
+
+**Activation Failed（激活失败）**:
+任务激活前（VALIDATION 阶段或 Trigger 管道）因前置条件不满足而终止的终态。区别于 Faulted（激活后运行中异常）。不产生 TaskRecord，不需要人工介入——用户修正输入后即可重试。SSE 通过 `task:state` 事件推送 `activation_failed` 状态。
+_Avoid_: 激活错误、启动失败
 
 **Stage（阶段）**:
 生命周期的宏观阶段：VALIDATION（校验）→ ACTIVATION（激活）→ OPERATION（拧紧执行）→ FINALIZATION（收尾）。每个阶段内部包含多个子状态，由引擎 `advancePipeline()` + `PipelineDefinition.getNext()` 驱动转换。

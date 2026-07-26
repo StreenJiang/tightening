@@ -91,8 +91,8 @@ class LifecycleEngineFactoryTest {
     }
 
     @Test
-    @DisplayName("有 PRODUCT_TRACE 规则但未提供 productCode → trigger pipeline 应 fault")
-    void shouldFaultWhenProductCodeRequiredButMissing() throws Exception {
+    @DisplayName("有 PRODUCT_TRACE 规则但未提供 productCode → trigger pipeline 应 activation_failed")
+    void shouldActivationFailedWhenProductCodeRequiredButMissing() throws Exception {
         var rule = new BarCodeMatchingRule();
         rule.setRuleType(BarCodeRuleType.PRODUCT_TRACE.getCode());
         when(barCodeMatchingRuleService.listByTaskId(1L)).thenReturn(List.of(rule));
@@ -108,15 +108,20 @@ class LifecycleEngineFactoryTest {
                 Map.of(1L, mockTool), null, null);
 
         CountDownLatch triggered = new CountDownLatch(1);
+        CountDownLatch activationFailed = new CountDownLatch(1);
         CountDownLatch faulted = new CountDownLatch(1);
         testEngine.onTriggered(mId -> triggered.countDown());
+        testEngine.onActivationFailed(reason -> activationFailed.countDown());
         testEngine.onFaulted(reason -> faulted.countDown());
         testEngine.start(testEngine.getContext());
         testEngine.postMessage(new InboundCommand.TriggerRequest());
 
-        assertThat(faulted.await(3, TimeUnit.SECONDS))
-                .as("onFaulted should fire when productCode missing but rule exists")
+        assertThat(activationFailed.await(3, TimeUnit.SECONDS))
+                .as("onActivationFailed should fire when productCode missing but rule exists")
                 .isTrue();
+        assertThat(faulted.await(500, TimeUnit.MILLISECONDS))
+                .as("onFaulted should NOT fire for trigger validation failure")
+                .isFalse();
         assertThat(triggered.getCount())
                 .as("onTriggered should NOT fire")
                 .isEqualTo(1);

@@ -6,7 +6,6 @@ import com.tightening.constant.SubState;
 import com.tightening.entity.BarCodeMatchingRule;
 import com.tightening.entity.ProductTask;
 import com.tightening.lifecycle.TaskContext;
-import com.tightening.i18n.BusinessException;
 import com.tightening.service.BarCodeMatchingRuleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,9 +57,9 @@ class ProductBarCodeCheckTest {
                         .setRuleType(BarCodeRuleType.PRODUCT_TRACE.getCode())
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"ABC\"}]")));
 
-        assertThatThrownBy(() -> cap.execute(ctx))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo("barcode.product_code_required");
+        var result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.errorCode()).isEqualTo("barcode.product_code_required");
     }
 
     @Test
@@ -89,8 +87,8 @@ class ProductBarCodeCheckTest {
                         .setRuleType(BarCodeRuleType.PRODUCT_TRACE.getCode())
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"ABC\"}]")));
 
-        assertThatThrownBy(() -> cap.execute(ctx))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo("barcode.product_not_matched");
+        var result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.errorCode()).isEqualTo("barcode.product_not_matched");
     }
 }

@@ -16,11 +16,11 @@ public final class CapabilityResult {
 
     private final boolean fail;
     @Nullable
-    private final String failReason;
+    private final String errorCode;
 
-    private CapabilityResult(boolean fail, @Nullable String failReason) {
+    private CapabilityResult(boolean fail, @Nullable String errorCode) {
         this.fail = fail;
-        this.failReason = failReason;
+        this.errorCode = errorCode;
     }
 
     public static CapabilityResult pass() {
@@ -35,7 +35,7 @@ public final class CapabilityResult {
         return INTERRUPT;
     }
 
-    /** 携带具体失败原因的 Fail。 */
+    /** 携带具体错误码的 Fail。 */
     public static CapabilityResult fail(String reason) {
         return new CapabilityResult(true, reason);
     }
@@ -61,10 +61,10 @@ public final class CapabilityResult {
         return this == INTERRUPT;
     }
 
-    /** 失败原因，可能为 null（此时应使用通用 i18n）。 */
+    /** 错误码 key，可能为 null（此时应使用通用 i18n）。 */
     @Nullable
-    public String failReason() {
-        return failReason;
+    public String errorCode() {
+        return errorCode;
     }
 
     @Override
@@ -73,18 +73,18 @@ public final class CapabilityResult {
         if (!(o instanceof CapabilityResult that)) return false;
         if (this.fail != that.fail) return false;
         if (!this.fail) return false; // Pass/Skip/Interrupt 不同单例，仅身份相等
-        return java.util.Objects.equals(this.failReason, that.failReason);
+        return java.util.Objects.equals(this.errorCode, that.errorCode);
     }
 
     @Override
     public int hashCode() {
         if (!this.fail) return System.identityHashCode(this);
-        return java.util.Objects.hash(fail, failReason);
+        return java.util.Objects.hash(fail, errorCode);
     }
 
     @Override
     public String toString() {
-        if (fail) return "Fail" + (failReason != null ? "(" + failReason + ")" : "");
+        if (fail) return "Fail" + (errorCode != null ? "(" + errorCode + ")" : "");
         if (this == PASS) return "Pass";
         if (this == SKIP) return "Skip";
         if (this == INTERRUPT) return "Interrupt";

@@ -8,6 +8,7 @@ import com.tightening.entity.ProductTask;
 import com.tightening.lifecycle.capability.Capability;
 import com.tightening.lifecycle.capability.CapabilityResult;
 import com.tightening.lifecycle.capability.ErrorAction;
+import com.tightening.lifecycle.capability.TriggerCapability;
 import com.tightening.lifecycle.message.*;
 import com.tightening.service.BarCodeMatchingRuleService;
 import com.tightening.service.TaskRecordService;
@@ -182,6 +183,162 @@ class LifecycleEngineTest {
         assertThat(latch.await(3, TimeUnit.SECONDS)).isTrue();
         verify(taskRecordService, timeout(2000).atLeastOnce())
             .updateSnapshot(eq(42L), anyString());
+    }
+
+    @Test
+    @DisplayName("VALIDATION 阶段 Capability 失败 → activation_failed（非 faulted）")
+    void validationStageFailureEmitsActivationFailed() throws Exception {
+        CountDownLatch activationLatch = new CountDownLatch(1);
+        String[] capturedReason = new String[1];
+        engine.onActivationFailed(r -> { capturedReason[0] = r; activationLatch.countDown(); });
+
+        CountDownLatch faultLatch = new CountDownLatch(1);
+        engine.onFaulted(r -> faultLatch.countDown());
+
+        Capability cap = mock(Capability.class);
+        when(cap.id()).thenReturn("validation-fail");
+        when(cap.stage()).thenReturn(Stage.VALIDATION);
+        when(cap.subState()).thenReturn(SubState.VALIDATING);
+        when(cap.priority()).thenReturn(0);
+        when(cap.precondition(any())).thenReturn(true);
+        when(cap.execute(any())).thenReturn(CapabilityResult.fail("capability.no_bolts"));
+
+        PipelineDefinition customPd = PipelineDefinition.createDefault();
+        customPd.registerCapability(cap).sortByPriority();
+        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of());
+        engine.onActivationFailed(r -> { capturedReason[0] = r; activationLatch.countDown(); });
+        engine.onFaulted(r -> faultLatch.countDown());
+
+        TaskContext ctx = minimalContext();
+        ctx.setCurrentStage(Stage.VALIDATION);
+        ctx.setCurrentSubState(SubState.VALIDATING);
+        engine.start(ctx);
+        engine.postMessage(new InboundCommand.AdvancePipeline());
+
+        assertThat(activationLatch.await(3, TimeUnit.SECONDS)).as("activation_fired").isTrue();
+        assertThat(faultLatch.await(500, TimeUnit.MILLISECONDS)).as("fault_should_not_fire").isFalse();
+        assertThat(ctx.getCurrentSubState()).isNotEqualTo(SubState.FAULTED);
+    }
+
+    @Test
+    @DisplayName("ACTIVATION 阶段 Capability 失败 → faulted（非 activation_failed）")
+    void activationStageFailureEmitsFaulted() throws Exception {
+        CountDownLatch activationLatch = new CountDownLatch(1);
+        CountDownLatch faultLatch = new CountDownLatch(1);
+        String[] faultReason = new String[1];
+        engine.onActivationFailed(r -> activationLatch.countDown());
+        engine.onFaulted(r -> { faultReason[0] = r; faultLatch.countDown(); });
+
+        Capability cap = mock(Capability.class);
+        when(cap.id()).thenReturn("activation-fail");
+        when(cap.stage()).thenReturn(Stage.ACTIVATION);
+        when(cap.subState()).thenReturn(SubState.PREPARING);
+        when(cap.priority()).thenReturn(0);
+        when(cap.precondition(any())).thenReturn(true);
+        when(cap.execute(any())).thenReturn(CapabilityResult.fail("capability.no_bolts"));
+
+        PipelineDefinition customPd = PipelineDefinition.createDefault();
+        customPd.registerCapability(cap).sortByPriority();
+        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of());
+        engine.onActivationFailed(r -> activationLatch.countDown());
+        engine.onFaulted(r -> { faultReason[0] = r; faultLatch.countDown(); });
+
+        TaskRecord record = new TaskRecord();
+        record.setId(42L);
+        TaskContext ctx = minimalContext();
+        ctx.setTaskRecord(record);
+        ctx.setCurrentStage(Stage.ACTIVATION);
+        ctx.setCurrentSubState(SubState.PREPARING);
+        engine.start(ctx);
+        engine.postMessage(new InboundCommand.AdvancePipeline());
+
+        assertThat(faultLatch.await(3, TimeUnit.SECONDS)).as("fault_should_fire").isTrue();
+        assertThat(activationLatch.await(500, TimeUnit.MILLISECONDS)).as("activation_should_not_fire").isFalse();
+        assertThat(faultReason[0]).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Trigger Capability 失败 → activation_failed")
+    void triggerFailureEmitsActivationFailed() throws Exception {
+        CountDownLatch activationLatch = new CountDownLatch(1);
+        engine.onActivationFailed(r -> activationLatch.countDown());
+
+        TriggerCapability triggerCap = mock(TriggerCapability.class);
+        when(triggerCap.id()).thenReturn("ProductBarCodeCheck");
+        when(triggerCap.stage()).thenReturn(Stage.VALIDATION);
+        when(triggerCap.subState()).thenReturn(SubState.VALIDATING);
+        when(triggerCap.priority()).thenReturn(0);
+        when(triggerCap.precondition(any())).thenReturn(true);
+        when(triggerCap.execute(any())).thenReturn(CapabilityResult.fail("barcode.product_not_matched"));
+
+        engine = new LifecycleEngine(PipelineDefinition.createDefault(), taskRecordService,
+                List.of(), List.of(), List.of(triggerCap));
+        engine.onActivationFailed(r -> activationLatch.countDown());
+
+        TaskContext ctx = minimalContext();
+        engine.start(ctx);
+        engine.postMessage(new InboundCommand.TriggerRequest());
+
+        assertThat(activationLatch.await(3, TimeUnit.SECONDS)).as("activation_failed_fired").isTrue();
+    }
+
+    @Test
+    @DisplayName("activation_failed 不调用 markFaulted 和 updateSnapshot")
+    void activationFailedDoesNotWriteToDb() throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        engine.onActivationFailed(r -> latch.countDown());
+
+        Capability cap = mock(Capability.class);
+        when(cap.id()).thenReturn("validation-fail");
+        when(cap.stage()).thenReturn(Stage.VALIDATION);
+        when(cap.subState()).thenReturn(SubState.VALIDATING);
+        when(cap.priority()).thenReturn(0);
+        when(cap.precondition(any())).thenReturn(true);
+        when(cap.execute(any())).thenReturn(CapabilityResult.fail("capability.no_bolts"));
+
+        PipelineDefinition customPd = PipelineDefinition.createDefault();
+        customPd.registerCapability(cap).sortByPriority();
+        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of());
+        engine.onActivationFailed(r -> latch.countDown());
+
+        TaskContext ctx = minimalContext();
+        ctx.setCurrentStage(Stage.VALIDATION);
+        ctx.setCurrentSubState(SubState.VALIDATING);
+        engine.start(ctx);
+        engine.postMessage(new InboundCommand.AdvancePipeline());
+
+        assertThat(latch.await(3, TimeUnit.SECONDS)).isTrue();
+        verify(taskRecordService, never()).markFaulted(anyLong(), anyString());
+        verify(taskRecordService, never()).updateSnapshot(anyLong(), anyString());
+    }
+
+    @Test
+    @DisplayName("activation_failed 不设 SubState FAULTED")
+    void activationFailedDoesNotSetFaultedSubState() throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        engine.onActivationFailed(r -> latch.countDown());
+
+        Capability cap = mock(Capability.class);
+        when(cap.id()).thenReturn("validation-fail");
+        when(cap.stage()).thenReturn(Stage.VALIDATION);
+        when(cap.subState()).thenReturn(SubState.VALIDATING);
+        when(cap.priority()).thenReturn(0);
+        when(cap.precondition(any())).thenReturn(true);
+        when(cap.execute(any())).thenReturn(CapabilityResult.fail("capability.no_bolts"));
+
+        PipelineDefinition customPd = PipelineDefinition.createDefault();
+        customPd.registerCapability(cap).sortByPriority();
+        engine = new LifecycleEngine(customPd, taskRecordService, List.of(cap), List.of(), List.of());
+        engine.onActivationFailed(r -> latch.countDown());
+
+        TaskContext ctx = minimalContext();
+        ctx.setCurrentStage(Stage.VALIDATION);
+        ctx.setCurrentSubState(SubState.VALIDATING);
+        engine.start(ctx);
+        engine.postMessage(new InboundCommand.AdvancePipeline());
+
+        assertThat(latch.await(3, TimeUnit.SECONDS)).isTrue();
+        assertThat(ctx.getCurrentSubState()).isNotEqualTo(SubState.FAULTED);
     }
 
     private static TaskContext minimalContext() {

@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Set;
 
-import static com.tightening.lifecycle.capability.CapabilityResult.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
@@ -46,7 +45,7 @@ class PartsBarCodeMatchingTest {
         when(ruleService.listByTaskId(1L)).thenReturn(List.of());
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
 
-        assertThat(cap.execute(ctx)).isEqualTo(Skip);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.skip());
     }
 
     @Test
@@ -78,7 +77,7 @@ class PartsBarCodeMatchingTest {
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"MAT\"}]")));
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
 
-        assertThat(cap.execute(ctx)).isEqualTo(Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
     }
 
     @Test
@@ -95,7 +94,7 @@ class PartsBarCodeMatchingTest {
         when(ruleService.listByTaskId(1L)).thenReturn(List.of(boltRule));
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of(10L));
 
-        assertThat(cap.execute(ctx)).isEqualTo(Skip);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.skip());
     }
 
     @Test
@@ -140,6 +139,6 @@ class PartsBarCodeMatchingTest {
         when(ruleService.listByTaskId(1L)).thenReturn(List.of(rule1, rule2));
         when(partsBarcodeService.findBoltBarcodeRuleIds(1L)).thenReturn(Set.of());
 
-        assertThat(cap.execute(ctx)).isEqualTo(Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
     }
 }

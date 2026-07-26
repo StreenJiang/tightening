@@ -31,11 +31,11 @@ public class SendArrangerSignal implements Capability {
         IArranger arranger = ctx.getArrangerRegistry().get(bolt.getArrangerDeviceId());
         if (arranger == null) {
             log.warn("Arranger not found: deviceId={}", bolt.getArrangerDeviceId());
-            return CapabilityResult.Skip;
+            return CapabilityResult.skip();
         }
         if (!arranger.isConnected()) {
             log.warn("Arranger not connected: deviceId={}", bolt.getArrangerDeviceId());
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         }
 
         int[] channels = parseChannels(bolt.getArrangerChannels(), 8);
@@ -47,12 +47,12 @@ public class SendArrangerSignal implements Capability {
             if (Boolean.TRUE.equals(ok)) {
                 log.info("Arranger pulse sent: deviceId={}, channels={}",
                         bolt.getArrangerDeviceId(), bolt.getArrangerChannels());
-                return CapabilityResult.Pass;
+                return CapabilityResult.pass();
             }
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         } catch (Exception e) {
             log.error("Arranger pulse failed: deviceId={}", bolt.getArrangerDeviceId(), e);
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         } finally {
             ctx.getLockReasons().remove(LockReason.SCREW_FEEDING);
         }

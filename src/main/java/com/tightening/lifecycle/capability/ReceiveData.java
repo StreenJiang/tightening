@@ -26,13 +26,13 @@ public class ReceiveData implements Capability {
         TighteningData data = ctx.getCurrentOperationData();
         if (data == null) {
             log.warn("ReceiveData FAIL: no current operation data");
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail("拧紧数据为空");
         }
         if (data.getTighteningId() <= 0) {
             log.warn("ReceiveData FAIL: invalid tighteningId={}", data.getTighteningId());
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail("拧紧ID无效");
         }
         log.debug("ReceiveData PASS: tighteningId={}", data.getTighteningId());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

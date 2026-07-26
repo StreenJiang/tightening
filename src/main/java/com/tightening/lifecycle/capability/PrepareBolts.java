@@ -20,7 +20,7 @@ public class PrepareBolts implements Capability {
     public CapabilityResult execute(TaskContext ctx) {
         if (ctx.getBoltConfigs() == null || ctx.getBoltConfigs().isEmpty()) {
             log.warn("No bolts configured for task {}", ctx.getProductTaskId());
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail("未配置螺栓");
         }
         int count = ctx.getBoltConfigs().size();
         BoltState[] states = new BoltState[count];
@@ -30,6 +30,6 @@ public class PrepareBolts implements Capability {
         ctx.setCurrentBoltIndex(0);
         ctx.setCurrentSideIndex(0);
         log.info("PrepareBolts: {} bolts initialized", count);
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

@@ -38,7 +38,7 @@ class AngleRangeCheckTest {
                 .boltConfigs(List.of(bolt)).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras().get("angleInRange")).isEqualTo(true);
         assertThat(ctx.getExtras().get("angleMin")).isEqualTo(30.0);
         assertThat(ctx.getExtras().get("angleMax")).isEqualTo(60.0);
@@ -54,7 +54,7 @@ class AngleRangeCheckTest {
                 .boltConfigs(List.of(bolt)).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras().get("angleInRange")).isEqualTo(false);
     }
 
@@ -67,7 +67,7 @@ class AngleRangeCheckTest {
                 .boltConfigs(List.of(bolt)).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras().get("angleInRange")).isEqualTo(false);
     }
 

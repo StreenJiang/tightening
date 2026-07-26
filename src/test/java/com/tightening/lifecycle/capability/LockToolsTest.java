@@ -70,7 +70,7 @@ class LockToolsTest {
             .boltConfigs(List.of()).deviceRegistry(Map.of(101L, tool1, 102L, tool2))
             .build();
 
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         verify(tool1).sendLock();
         verify(tool2).sendLock();
     }

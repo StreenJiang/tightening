@@ -16,6 +16,6 @@ public class CancelTasks implements Capability {
     @Override
     public CapabilityResult execute(TaskContext ctx) {
         log.info("CancelTasks: all tasks cleared for task {}", ctx.getProductTaskId());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

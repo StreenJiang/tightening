@@ -40,7 +40,7 @@ class CreateTaskRecordTest {
         TaskContext ctx = minimalContext();
         CapabilityResult result = cap.execute(ctx);
 
-        assertThat(result).isEqualTo(CapabilityResult.Pass);
+        assertThat(result).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getTaskRecord().getId()).isEqualTo(42L);
         verify(taskRecordService).createRecord(1L, null, null, 0);
     }

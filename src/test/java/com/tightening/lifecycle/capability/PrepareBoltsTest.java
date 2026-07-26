@@ -24,7 +24,7 @@ class PrepareBoltsTest {
         TaskContext ctx = ctxWithBolts(3);
         CapabilityResult result = cap.execute(ctx);
 
-        assertThat(result).isEqualTo(CapabilityResult.Pass);
+        assertThat(result).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getBoltStates()).hasSize(3);
         assertThat(ctx.getBoltStates()).allMatch(s -> s == BoltState.PENDING);
         assertThat(ctx.getCurrentBoltIndex()).isEqualTo(0);
@@ -34,7 +34,7 @@ class PrepareBoltsTest {
     @DisplayName("零螺栓返回 Fail")
     void shouldFailWhenNoBolts() {
         TaskContext ctx = ctxWithBolts(0);
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        assertThat(cap.execute(ctx).isFail()).isTrue();
     }
 
     @Test
@@ -44,7 +44,7 @@ class PrepareBoltsTest {
             .productTaskId(1L).taskData(new ProductTask())
             .boltConfigs(null).deviceRegistry(Map.of())
             .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        assertThat(cap.execute(ctx).isFail()).isTrue();
     }
 
     private static TaskContext ctxWithBolts(int count) {

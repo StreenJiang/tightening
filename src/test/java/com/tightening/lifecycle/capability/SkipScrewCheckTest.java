@@ -6,7 +6,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static com.tightening.lifecycle.capability.CapabilityResult.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("SkipScrewCheck")
@@ -35,6 +34,6 @@ class SkipScrewCheckTest {
         var ctx = TaskContext.builder()
                 .taskData(new ProductTask().setSkipScrew(1)).build();
         assertThat(cap.precondition(ctx)).isTrue();
-        assertThat(cap.execute(ctx)).isEqualTo(Interrupt);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.interrupt());
     }
 }

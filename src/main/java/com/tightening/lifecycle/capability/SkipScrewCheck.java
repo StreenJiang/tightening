@@ -22,6 +22,6 @@ public class SkipScrewCheck implements TriggerCapability {
     @Override
     public CapabilityResult execute(TaskContext ctx) {
         log.info("SkipScrew fast track for task {}", ctx.getProductTaskId());
-        return CapabilityResult.Interrupt;
+        return CapabilityResult.interrupt();
     }
 }

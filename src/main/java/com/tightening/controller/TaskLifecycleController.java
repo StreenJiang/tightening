@@ -31,11 +31,12 @@ public class TaskLifecycleController {
     public ResponseEntity<ApiResponse<BarcodeValidationResult>> validateProductBarcode(
             @PathVariable Long id,
             @RequestBody ValidateProductBarcodeRequest req) {
+        ProductTask task = taskService.getById(id);
+        if (task == null) throw BusinessException.notFound("task.not_found");
         var result = barcodeService.validateProductCode(id, req.productCode());
         if (result.matched()) {
             // 产品码重扫时废弃旧 engine，创建新的
             orchestrator.resetEngine(id);
-            ProductTask task = taskService.getById(id);
             List<ProductBolt> bolts = boltService.listByTaskId(id);
             if (orchestrator.createEngine(task, bolts, req.productCode(), null) == null) {
                 throw BusinessException.conflict("task.already_active");

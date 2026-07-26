@@ -75,7 +75,10 @@ public class SseService {
 
     public void emitWorkplace(String type, Object data) {
         SseEmitter current = this.workplaceEmitter;
-        if (current == null) return;
+        if (current == null) {
+            log.warn("SSE workplace NOT sent (no emitter): type={}", type);
+            return;
+        }
         send(current, type, data, "workplace");
     }
 
@@ -98,8 +101,9 @@ public class SseService {
     private void send(SseEmitter emitter, String type, Object data, String channel) {
         try {
             emitter.send(SseEmitter.event().name(type).data(data));
-        } catch (IOException e) {
-            log.warn("SSE {} emit failed: {}", channel, e.getMessage());
+            log.debug("SSE {} sent: type={}", channel, type);
+        } catch (Exception e) {
+            log.warn("SSE {} emit failed: type={}, error={}", channel, type, e.getMessage());
         }
     }
 

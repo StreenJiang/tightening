@@ -39,10 +39,10 @@ public class ExecuteJudgment implements Capability {
         JudgmentStrategy strategy = deviceType != null ? judgmentStrategies.get(deviceType) : null;
         if (strategy == null) {
             log.warn("No JudgmentStrategy available");
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         }
         ctx.setJudgeResult(strategy.judge(dto));
         log.debug("ExecuteJudgment: ok={}", ctx.getJudgeResult().isOk());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

@@ -18,6 +18,6 @@ public class ResetState implements Capability {
         ctx.getExtras().clear();
         ctx.getLockReasons().clear();
         log.info("ResetState: task context extras and lock reasons cleared");
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

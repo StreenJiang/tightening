@@ -11,6 +11,7 @@ import com.tightening.entity.TighteningData;
 import com.tightening.lifecycle.message.DeviceEvent;
 import com.tightening.lifecycle.message.InboundCommand;
 import com.tightening.lifecycle.message.InboundMessage;
+import com.tightening.i18n.BusinessException;
 import com.tightening.service.SseService;
 import com.tightening.util.Converter;
 import lombok.extern.slf4j.Slf4j;
@@ -95,6 +96,7 @@ public class TaskOrchestrator {
 
         engine.onFaulted(reason -> {
             log.warn("Task {} faulted: {}", taskId, reason);
+            cleanup(taskId);
         });
 
         engine.onPipelineEvent((type, data) -> sseService.emitWorkplace(type, data));
@@ -112,7 +114,7 @@ public class TaskOrchestrator {
     public void startEngine(Long taskId) {
         LifecycleEngine engine = activeEngines.get(taskId);
         if (engine == null) {
-            throw new IllegalStateException("No engine for task " + taskId);
+            throw BusinessException.of("task.engine_not_created");
         }
         engine.start(engine.getContext());
         engine.postMessage(new InboundCommand.TriggerRequest());

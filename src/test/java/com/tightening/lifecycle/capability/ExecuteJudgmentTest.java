@@ -40,7 +40,7 @@ class ExecuteJudgmentTest {
             .currentOperationData(data).build();
         ctx.setCurrentDeviceType(DeviceType.ATLAS_PF4000);
 
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getJudgeResult().isOk()).isTrue();
     }
 

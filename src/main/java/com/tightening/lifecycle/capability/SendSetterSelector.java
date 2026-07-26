@@ -31,11 +31,11 @@ public class SendSetterSelector implements Capability {
         ISetterSelector setter = ctx.getSetterSelectorRegistry().get(bolt.getSetterSelectorId());
         if (setter == null) {
             log.warn("SetterSelector not found: deviceId={}", bolt.getSetterSelectorId());
-            return CapabilityResult.Skip;
+            return CapabilityResult.skip();
         }
         if (!setter.isConnected()) {
             log.warn("SetterSelector not connected: deviceId={}", bolt.getSetterSelectorId());
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         }
 
         int position = bolt.getSetterPosition();
@@ -46,12 +46,12 @@ public class SendSetterSelector implements Capability {
             if (Boolean.TRUE.equals(ok)) {
                 log.info("SetterSelector position {} set: deviceId={}",
                         position, bolt.getSetterSelectorId());
-                return CapabilityResult.Pass;
+                return CapabilityResult.pass();
             }
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         } catch (Exception e) {
             log.error("SetterSelector write failed: deviceId={}", bolt.getSetterSelectorId(), e);
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         } finally {
             ctx.getLockReasons().remove(LockReason.SOCKET_SELECTING);
         }

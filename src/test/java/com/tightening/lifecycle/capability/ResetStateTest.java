@@ -58,7 +58,7 @@ class ResetStateTest {
         ctx.getExtras().put("key1", "value1");
         ctx.getLockReasons().add(LockReason.PSET_SENDING);
 
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras()).isEmpty();
         assertThat(ctx.getLockReasons()).isEmpty();
     }

@@ -7,8 +7,10 @@ import static org.mockito.Mockito.when;
 
 import com.tightening.dto.UserAccountInfoDTO;
 import com.tightening.entity.UserAccountInfo;
+import com.tightening.i18n.BusinessException;
 import com.tightening.mapper.UserAccountInfoMapper;
 import java.util.List;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -88,14 +90,15 @@ class UserAccountInfoServiceTest {
     }
 
     @Test
-    void getUserById_whenNotFound_shouldThrowIllegalArgumentException() {
+    void getUserById_whenNotFound_shouldThrowBusinessException() {
         when(userAccountInfoMapper.selectById(99L)).thenReturn(null);
 
-        org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class,
+        BusinessException ex = Assertions.assertThrows(
+                BusinessException.class,
                 () -> userAccountInfoService.getUserById(99L)
         );
 
+        assertThat(ex.getErrorCode()).isEqualTo("user.not_found");
         verify(userAccountInfoMapper).selectById(99L);
     }
 }

@@ -34,6 +34,6 @@ public class StoreData implements Capability {
         ctx.getTighteningDataList().add(data);
         ctx.setCurrentOperationData(null);
         log.info("StoreData: id={}, taskRecordId={}", data.getId(), data.getTaskRecordId());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

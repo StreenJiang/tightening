@@ -23,6 +23,8 @@ import com.tightening.util.JsonUtils;
 import com.tightening.util.ThreadUtils;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.lang.Nullable;
+
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
@@ -132,14 +134,13 @@ public class LifecycleEngine {
         log.info("Trigger request for task {}", ctx.getProductTaskId());
 
         CapabilityResult triggerResult = executeTriggerPipeline(ctx);
-        if (triggerResult == CapabilityResult.Fail) {
+        if (triggerResult.isFail()) {
             log.warn("Trigger pipeline failed");
-            faultPipeline(resolveMsg("task.trigger_validation_failed"));
-            shutdown();
+            faultAndShutdown(resolveMsg("task.trigger_validation_failed"));
             return;
         }
 
-        if (triggerResult == CapabilityResult.Interrupt) {
+        if (triggerResult.isInterrupt()) {
             // SkipScrew fast track — 不绑定设备，直接创建 OK TaskRecord 进 FINALIZATION
             log.info("SkipScrew fast track — entering FINALIZATION");
             startSkipScrewLifecycle(ctx);
@@ -147,13 +148,7 @@ public class LifecycleEngine {
         }
 
         log.info("Trigger passed, entering lifecycle");
-        if (pipelineEventListener != null) {
-            pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
-                "status", "activated",
-                "totalBolts", ctx.totalBolts(),
-                "ts", LocalDateTime.now().toString()
-            ));
-        }
+
         if (onTriggered != null) onTriggered.accept(ctx.getProductTaskId());
         startNormalLifecycle(ctx);
     }
@@ -163,20 +158,21 @@ public class LifecycleEngine {
             if (!cap.precondition(ctx)) continue;
             try {
                 CapabilityResult result = cap.execute(ctx);
-                switch (result) {
-                    case Pass, Skip -> {}
-                    case Fail -> { return CapabilityResult.Fail; }
-                    case Interrupt -> { return CapabilityResult.Interrupt; }
+                if (result.isFail()) {
+                    return result;
+                } else if (result.isInterrupt()) {
+                    return CapabilityResult.interrupt();
                 }
+                // Pass / Skip → continue
             } catch (BusinessException e) {
                 throw e;
             } catch (Exception e) {
                 ErrorAction action = cap.onError(ctx, e);
                 log.error("Trigger capability {} error: {}", cap.id(), e.getMessage());
-                if (action == ErrorAction.FAIL_STAGE) return CapabilityResult.Fail;
+                if (action == ErrorAction.FAIL_STAGE) return CapabilityResult.fail();
             }
         }
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 
 
@@ -249,8 +245,7 @@ public class LifecycleEngine {
             ctx.setCurrentStage(Stage.FINALIZATION);
             ctx.setCurrentSubState(SubState.FAULTED);
         }
-        faultPipeline(fault.reason());
-        shutdown();
+        faultAndShutdown(fault.reason());
     }
 
     void handleInterrupt(InboundMessage msg, TaskContext ctx, LifecycleEngine engine) {
@@ -286,35 +281,35 @@ public class LifecycleEngine {
             }
             try {
                 CapabilityResult result = cap.execute(context);
-                switch (result) {
-                    case Pass -> {}
-                    case Fail -> { handleStageFailure(cap); return; }
-                    case Skip -> log.debug("Capability {} skipped", cap.id());
-                    case Interrupt -> {
-                        postMessage(new EngineInternal.Faulted(
-                                resolveMsg("capability.interrupted", cap.id())));
-                        return;
-                    }
+                if (result.isFail()) {
+                    handleStageFailure(cap, result.failReason());
+                    return;
+                }
+                if (result.isSkip()) {
+                    log.debug("Capability {} skipped", cap.id());
+                } else if (result.isInterrupt()) {
+                    postMessage(new EngineInternal.Faulted(
+                            resolveMsg("capability.interrupted", cap.id())));
+                    return;
                 }
             } catch (Exception e) {
                 ErrorAction action = cap.onError(context, e);
                 log.error("Capability {} threw: {}", cap.id(), e.getMessage(), e);
-                switch (action) {
-                    case FAIL_CAPABILITY, FAIL_STAGE -> { handleStageFailure(cap); return; }
-                    case RETRY_LATER -> {
-                        tickScheduler.schedule(() -> {
-                            boolean accepted = inbox.offer(new InboundCommand.AdvancePipeline());
-                            if (!accepted) {
-                                log.warn("Retry AdvancePipeline dropped (inbox full)");
-                            }
-                        }, 100, TimeUnit.MILLISECONDS);
-                        return;
-                    }
-                    case INTERRUPT -> {
-                        postMessage(new EngineInternal.Faulted(
-                                resolveMsg("capability.interrupted", cap.id())));
-                        return;
-                    }
+                if (action == ErrorAction.FAIL_CAPABILITY || action == ErrorAction.FAIL_STAGE) {
+                    handleStageFailure(cap, null);
+                    return;
+                } else if (action == ErrorAction.RETRY_LATER) {
+                    tickScheduler.schedule(() -> {
+                        boolean accepted = inbox.offer(new InboundCommand.AdvancePipeline());
+                        if (!accepted) {
+                            log.warn("Retry AdvancePipeline dropped (inbox full)");
+                        }
+                    }, 100, TimeUnit.MILLISECONDS);
+                    return;
+                } else if (action == ErrorAction.INTERRUPT) {
+                    postMessage(new EngineInternal.Faulted(
+                            resolveMsg("capability.interrupted", cap.id())));
+                    return;
                 }
             }
         }
@@ -346,6 +341,7 @@ public class LifecycleEngine {
                     if (s == BoltState.JUDGED_OK || s == BoltState.JUDGED_NG) completed++;
                 }
                 boolean allOk = ok == context.getBoltStates().length;
+                log.info("SSE emit: {} ({} bolts)", allOk ? "completed_ok" : "completed_ng", completed);
                 pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
                     "status", allOk ? "completed_ok" : "completed_ng",
                     "totalBolts", context.totalBolts(),
@@ -364,6 +360,17 @@ public class LifecycleEngine {
         context.setCurrentSubState(next.nextSubState());
         log.debug("Advanced to {}/{}", next.nextStage(), next.nextSubState());
 
+        // VALIDATION 阶段全部通过后才算真正激活，此时通知前端
+        if (stage == Stage.VALIDATION && subState == SubState.VALIDATING
+                && pipelineEventListener != null) {
+            log.info("SSE emit: activated ({} bolts)", context.totalBolts());
+            pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
+                "status", "activated",
+                "totalBolts", context.totalBolts(),
+                "ts", LocalDateTime.now().toString()
+            ));
+        }
+
         saveCheckpoint("Post-" + stage + "/" + subState);
 
         if (!pipeline.isWaitingPoint(next.nextStage(), next.nextSubState())) {
@@ -375,13 +382,21 @@ public class LifecycleEngine {
 
     private void faultPipeline(String reason) {
         if (pipelineEventListener != null) {
+            log.info("SSE emit: faulted — {}", reason);
             pipelineEventListener.onEvent(SseEvents.TASK_STATE, Map.of(
                 "status", "faulted",
                 "reason", reason,
                 "ts", LocalDateTime.now().toString()
             ));
+        } else {
+            log.warn("SSE faulted NOT sent (no pipelineEventListener): {}", reason);
         }
         if (onFaulted != null) onFaulted.accept(reason);
+    }
+
+    private void faultAndShutdown(String reason) {
+        faultPipeline(reason);
+        shutdown();
     }
 
     private String resolveMsg(String errorCode, Object... args) {
@@ -403,6 +418,7 @@ public class LifecycleEngine {
         if (stage == Stage.OPERATION && subState == SubState.SWITCH_BOLT) {
             int idx = context.getCurrentBoltIndex();
             if (idx >= 0 && idx < context.totalBolts()) {
+                log.debug("SSE emit: bolt {} -> TIGHTENING", idx + 1);
                 pipelineEventListener.onEvent(SseEvents.BOLT_STATE, Map.of(
                     "boltIndex", idx + 1,
                     "totalBolts", context.totalBolts(),
@@ -421,6 +437,7 @@ public class LifecycleEngine {
             int idx = context.getCurrentBoltIndex();
             TighteningDataDTO dto = Converter.entity2Dto(
                     context.getCurrentOperationData(), TighteningDataDTO::new);
+            log.debug("SSE emit: bolt {} -> {}", idx + 1, ok ? "OK" : "NG");
             pipelineEventListener.onEvent(SseEvents.BOLT_STATE, Map.of(
                 "boltIndex", idx + 1,
                 "totalBolts", context.totalBolts(),
@@ -432,7 +449,7 @@ public class LifecycleEngine {
         }
     }
 
-    private void handleStageFailure(Capability failedCap) {
+    private void handleStageFailure(Capability failedCap, @Nullable String failReason) {
         log.error("Stage failure at: {}", failedCap.id());
         context.setCurrentStage(Stage.FINALIZATION);
         context.setCurrentSubState(SubState.FAULTED);
@@ -442,8 +459,10 @@ public class LifecycleEngine {
                 BusinessException.toErrorString("capability.failed", failedCap.id()));
         }
         saveCheckpoint("StageFailure:" + failedCap.id());
-        faultPipeline(resolveMsg("capability.failed", failedCap.id()));
-        shutdown();
+        String reason = failReason != null
+                ? failReason
+                : resolveMsg("capability.failed", failedCap.id());
+        faultAndShutdown(reason);
     }
 
     // === 崩溃恢复 ===
@@ -509,7 +528,7 @@ public class LifecycleEngine {
 
     public void start(TaskContext ctx) {
         if (started) {
-            throw new IllegalStateException("Engine already started");
+            throw BusinessException.conflict("task.engine_already_started");
         }
         this.context = ctx;
         this.alive = true;
@@ -555,6 +574,7 @@ public class LifecycleEngine {
 
     void shutdown() {
         alive = false;
+        this.started = false;
         stopMonitorTicks();
         if (actorThread != null) actorThread.interrupt();
     }

@@ -115,7 +115,7 @@ class LifecycleEngineTest {
         when(cap.precondition(any())).thenReturn(true);
         when(cap.execute(any())).thenAnswer(inv -> {
             latch.countDown();
-            return CapabilityResult.Pass;
+            return CapabilityResult.pass();
         });
 
         PipelineDefinition customPd = PipelineDefinition.createDefault();
@@ -125,12 +125,14 @@ class LifecycleEngineTest {
         ProductTask pm = new ProductTask();
         pm.setId(1L);
         ProductBolt bolt = new ProductBolt().setSerialNum(1);
+        var mockTool = mock(com.tightening.device.contract.ITool.class);
+        when(mockTool.id()).thenReturn(1L);
         TaskContext ctx = TaskContext.builder()
             .productTaskId(1L)
             .taskData(pm)
             .boltConfigs(List.of(bolt))
-            .deviceRegistry(Map.of())
-            
+            .deviceRegistry(Map.of(1L, mockTool))
+
             .build();
 
         engine.start(ctx);

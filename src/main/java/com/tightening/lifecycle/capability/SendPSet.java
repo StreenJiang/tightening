@@ -28,7 +28,7 @@ public class SendPSet implements Capability {
         ITool tool = resolveTool(ctx);
         if (tool == null) {
             log.warn("No tool found for bolt {}", bolt.getSerialNum());
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail();
         }
         ctx.getLockReasons().add(LockReason.PSET_SENDING);
         tool.sendPSet(bolt.getParameterSetId().intValue())
@@ -44,7 +44,7 @@ public class SendPSet implements Capability {
                 }
             });
         log.info("PSet {} sent for bolt {}", bolt.getParameterSetId(), bolt.getSerialNum());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 
     private ITool resolveTool(TaskContext ctx) {

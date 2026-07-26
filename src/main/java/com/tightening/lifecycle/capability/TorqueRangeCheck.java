@@ -39,6 +39,6 @@ public class TorqueRangeCheck implements Capability {
         ctx.getExtras().put("torqueActual", actual);
 
         log.debug("TorqueRangeCheck: actual={} range=[{}, {}] inRange={}", actual, min, max, inRange);
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

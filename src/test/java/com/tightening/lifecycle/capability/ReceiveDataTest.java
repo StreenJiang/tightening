@@ -28,7 +28,7 @@ class ReceiveDataTest {
                 .boltConfigs(List.of()).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
     }
 
     @Test
@@ -39,7 +39,7 @@ class ReceiveDataTest {
                 .boltConfigs(List.of()).deviceRegistry(Map.of())
                 
                 .currentOperationData(null).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        assertThat(cap.execute(ctx).isFail()).isTrue();
     }
 
     @Test
@@ -52,7 +52,7 @@ class ReceiveDataTest {
                 .boltConfigs(List.of()).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        assertThat(cap.execute(ctx).isFail()).isTrue();
     }
 
     @Test

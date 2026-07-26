@@ -39,6 +39,6 @@ public class AngleRangeCheck implements Capability {
         ctx.getExtras().put("angleActual", actual);
 
         log.debug("AngleRangeCheck: actual={} range=[{}, {}] inRange={}", actual, min, max, inRange);
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

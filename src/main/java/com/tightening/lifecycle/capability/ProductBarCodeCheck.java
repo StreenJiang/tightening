@@ -32,7 +32,7 @@ public class ProductBarCodeCheck implements TriggerCapability {
 
         if (rules.isEmpty()) {
             log.debug("No PRODUCT_TRACE rule for task {}", ctx.getProductTaskId());
-            return CapabilityResult.Skip;
+            return CapabilityResult.skip();
         }
 
         String code = ctx.getProductCode();
@@ -47,6 +47,6 @@ public class ProductBarCodeCheck implements TriggerCapability {
             throw BusinessException.of("barcode.product_not_matched");
         }
 
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

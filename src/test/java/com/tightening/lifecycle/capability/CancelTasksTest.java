@@ -55,6 +55,6 @@ class CancelTasksTest {
             .boltConfigs(List.of()).deviceRegistry(Map.of())
             .build();
 
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
     }
 }

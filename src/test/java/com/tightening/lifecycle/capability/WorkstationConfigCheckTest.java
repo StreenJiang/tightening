@@ -30,7 +30,7 @@ class WorkstationConfigCheckTest {
                 .deviceRegistry(Map.of(1L, mock(ITool.class)))
                 
                 .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
     }
 
     @Test
@@ -43,7 +43,7 @@ class WorkstationConfigCheckTest {
                 .deviceRegistry(Map.of(1L, mock(ITool.class)))
                 
                 .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        assertThat(cap.execute(ctx).isFail()).isTrue();
     }
 
     @Test
@@ -54,9 +54,9 @@ class WorkstationConfigCheckTest {
                 .taskData(new ProductTask())
                 .boltConfigs(null)
                 .deviceRegistry(Map.of(1L, mock(ITool.class)))
-                
+
                 .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        assertThat(cap.execute(ctx).isFail()).isTrue();
     }
 
     @Test
@@ -67,9 +67,11 @@ class WorkstationConfigCheckTest {
                 .taskData(new ProductTask())
                 .boltConfigs(List.of(new ProductBolt()))
                 .deviceRegistry(Map.of())
-                
+
                 .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        CapabilityResult result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.failReason()).isEqualTo("设备未就绪，无法启动任务");
     }
 
     @Test
@@ -80,9 +82,11 @@ class WorkstationConfigCheckTest {
                 .taskData(new ProductTask())
                 .boltConfigs(List.of(new ProductBolt()))
                 .deviceRegistry(null)
-                
+
                 .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        CapabilityResult result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.failReason()).isEqualTo("设备未就绪，无法启动任务");
     }
 
     @Test
@@ -93,9 +97,11 @@ class WorkstationConfigCheckTest {
                 .taskData(null)
                 .boltConfigs(List.of(new ProductBolt()))
                 .deviceRegistry(Map.of(1L, mock(ITool.class)))
-                
+
                 .build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Fail);
+        CapabilityResult result = cap.execute(ctx);
+        assertThat(result.isFail()).isTrue();
+        assertThat(result.failReason()).isEqualTo("任务数据缺失");
     }
 
     @Test

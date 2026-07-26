@@ -38,7 +38,7 @@ class TorqueRangeCheckTest {
                 .boltConfigs(List.of(bolt)).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras().get("torqueInRange")).isEqualTo(true);
         assertThat(ctx.getExtras().get("torqueMin")).isEqualTo(10.0);
         assertThat(ctx.getExtras().get("torqueMax")).isEqualTo(20.0);
@@ -54,7 +54,7 @@ class TorqueRangeCheckTest {
                 .boltConfigs(List.of(bolt)).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras().get("torqueInRange")).isEqualTo(false);
     }
 
@@ -67,7 +67,7 @@ class TorqueRangeCheckTest {
                 .boltConfigs(List.of(bolt)).deviceRegistry(Map.of())
                 
                 .currentOperationData(data).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(ctx.getExtras().get("torqueInRange")).isEqualTo(false);
     }
 

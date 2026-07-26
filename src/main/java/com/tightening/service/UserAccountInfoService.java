@@ -3,6 +3,7 @@ package com.tightening.service;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tightening.dto.UserAccountInfoDTO;
 import com.tightening.entity.UserAccountInfo;
+import com.tightening.i18n.BusinessException;
 import com.tightening.mapper.UserAccountInfoMapper;
 import com.tightening.util.Converter;
 import lombok.extern.slf4j.Slf4j;
@@ -21,8 +22,10 @@ public class UserAccountInfoService extends ServiceImpl<UserAccountInfoMapper, U
     }
 
     public UserAccountInfoDTO getUserById(Long id) {
+        UserAccountInfo entity = getById(id);
+        if (entity == null) throw BusinessException.notFound("user.not_found");
         UserAccountInfoDTO dto = new UserAccountInfoDTO();
-        BeanUtils.copyProperties(getById(id), dto);
+        BeanUtils.copyProperties(entity, dto);
         return dto;
     }
 }

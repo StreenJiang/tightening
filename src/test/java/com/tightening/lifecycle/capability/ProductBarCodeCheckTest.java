@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
-import static com.tightening.lifecycle.capability.CapabilityResult.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
@@ -46,7 +45,7 @@ class ProductBarCodeCheckTest {
                 .thenReturn(List.of(new BarCodeMatchingRule()
                         .setRuleType(BarCodeRuleType.MATERIAL_BARCODE.getCode())));
 
-        assertThat(cap.execute(ctx)).isEqualTo(Skip);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.skip());
     }
 
     @Test
@@ -76,7 +75,7 @@ class ProductBarCodeCheckTest {
                         .setRuleType(BarCodeRuleType.PRODUCT_TRACE.getCode())
                         .setSegments("[{\"s\":0,\"e\":3,\"v\":\"ABC\"}]")));
 
-        assertThat(cap.execute(ctx)).isEqualTo(Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
     }
 
     @Test

@@ -46,12 +46,12 @@ public class AdvanceBolt implements Capability {
             ctx.setCurrentOperationData(null);
             ctx.setJudgeResult(null);
             log.info("Advancing to bolt {}/{}", ctx.getCurrentBoltIndex() + 1, ctx.totalBolts());
-            return CapabilityResult.Pass;
+            return CapabilityResult.pass();
         }
 
         log.info("All bolts completed for task {}", ctx.getProductTaskId());
         ctx.setCurrentStage(Stage.FINALIZATION);
         ctx.setCurrentSubState(SubState.CLEANING_TASKS);
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

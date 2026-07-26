@@ -38,7 +38,7 @@ class StoreDataTest {
         record.setId(42L);
         TaskContext ctx = ctxWith(data, record);
 
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         assertThat(data.getTaskRecordId()).isEqualTo(42L);
         verify(tighteningDataService).save(data);
         assertThat(ctx.getTighteningDataList()).contains(data);

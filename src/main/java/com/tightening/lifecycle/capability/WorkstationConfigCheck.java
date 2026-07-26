@@ -17,18 +17,18 @@ public class WorkstationConfigCheck implements Capability {
     public CapabilityResult execute(TaskContext ctx) {
         if (ctx.getBoltConfigs() == null || ctx.getBoltConfigs().isEmpty()) {
             log.warn("WorkstationConfigCheck FAIL: no bolt configs");
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail("未配置螺栓");
         }
         if (ctx.getDeviceRegistry() == null || ctx.getDeviceRegistry().isEmpty()) {
             log.warn("WorkstationConfigCheck FAIL: no devices in registry");
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail("设备未就绪，无法启动任务");
         }
         if (ctx.getTaskData() == null) {
             log.warn("WorkstationConfigCheck FAIL: no task data");
-            return CapabilityResult.Fail;
+            return CapabilityResult.fail("任务数据缺失");
         }
         log.info("WorkstationConfigCheck PASS: {} bolts, {} devices",
                 ctx.totalBolts(), ctx.getDeviceRegistry().size());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

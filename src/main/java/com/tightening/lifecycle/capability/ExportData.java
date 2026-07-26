@@ -48,6 +48,6 @@ public class ExportData implements Capability {
             exportTaskService.createTask(type, record.getId(), json);
             log.info("ExportData: created {} task for taskRecordId={}", type, record.getId());
         }
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

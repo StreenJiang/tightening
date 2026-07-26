@@ -24,6 +24,6 @@ public class LockTools implements Capability {
                 }
             });
         }
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

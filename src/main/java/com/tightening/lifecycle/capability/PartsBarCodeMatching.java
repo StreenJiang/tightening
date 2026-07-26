@@ -40,7 +40,7 @@ public class PartsBarCodeMatching implements TriggerCapability {
 
         if (taskRules.isEmpty()) {
             log.debug("No task-level MATERIAL_BARCODE rule for task {}", ctx.getProductTaskId());
-            return CapabilityResult.Skip;
+            return CapabilityResult.skip();
         }
 
         List<String> codes = ctx.getPartsCodes();
@@ -60,6 +60,6 @@ public class PartsBarCodeMatching implements TriggerCapability {
             }
         }
 
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

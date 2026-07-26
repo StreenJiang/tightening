@@ -41,7 +41,7 @@ class ExportDataTest {
                 .boltConfigs(List.of()).deviceRegistry(Map.of())
                 
                 .taskRecord(record).build();
-        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.Pass);
+        assertThat(cap.execute(ctx)).isEqualTo(CapabilityResult.pass());
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(exportTaskService).createTask(eq("standard_excel"), eq(42L), payloadCaptor.capture());
         String payload = payloadCaptor.getValue();

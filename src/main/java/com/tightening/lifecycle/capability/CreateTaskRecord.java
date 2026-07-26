@@ -24,6 +24,6 @@ public class CreateTaskRecord implements Capability {
             ctx.getProductTaskId(), ctx.getProductCode(), ctx.getPartsCodes(), 0);
         ctx.setTaskRecord(record);
         log.info("TaskRecord created: id={}", record.getId());
-        return CapabilityResult.Pass;
+        return CapabilityResult.pass();
     }
 }

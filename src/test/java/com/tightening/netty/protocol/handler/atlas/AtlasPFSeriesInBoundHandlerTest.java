@@ -1,15 +1,21 @@
 package com.tightening.netty.protocol.handler.atlas;
 
 import com.tightening.constant.atlas.AtlasCommandType;
+import com.tightening.constant.atlas.AtlasConstants;
 import com.tightening.constant.atlas.AtlasErrorCode;
 import com.tightening.device.handler.ToolHandler;
 import com.tightening.device.handler.impl.TCPDeviceHandler;
 import com.tightening.dto.TighteningDataDTO;
 import com.tightening.netty.protocol.codec.atlas.AtlasFrame;
+import com.tightening.netty.protocol.codec.atlas.AtlasFrameCodec;
+import com.tightening.netty.protocol.codec.atlas.AtlasFrameSamples;
+import com.tightening.netty.protocol.codec.atlas.AtlasLengthDecoder;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -184,6 +190,68 @@ class AtlasPFSeriesInBoundHandlerTest {
         assertThat(dto.getAngle()).isCloseTo(45.0, within(0.01));
         assertThat(dto.getControllerName()).isEqualTo("CONTROLLER-01");
         assertThat(dto.getTimestamp()).isEqualTo("2024-01-15:10:30:00");
+    }
+
+    // ============== pipeline integration tests ==============
+
+    @Nested
+    @DisplayName("Full pipeline: AtlasLengthDecoder + AtlasFrameCodec + InBoundHandler")
+    class PipelineIntegration {
+
+        private EmbeddedChannel pipelineChannel;
+
+        @BeforeEach
+        void setUp() {
+            pipelineChannel = new EmbeddedChannel(
+                    new AtlasLengthDecoder(
+                            Integer.MAX_VALUE,
+                            AtlasConstants.LENGTH_FIELD_OFFSET,
+                            AtlasConstants.LENGTH_FIELD_LENGTH,
+                            AtlasConstants.LENGTH_ADJUSTMENT,
+                            AtlasConstants.INIT_BYTES_TO_STRIP),
+                    new AtlasFrameCodec(),
+                    new AtlasPFSeriesInBoundHandler(deviceHandler));
+            pipelineChannel.attr(TCPDeviceHandler.DEVICE_ID).set(TEST_DEVICE_ID);
+        }
+
+        @AfterEach
+        void cleanUp() {
+            pipelineChannel.finish();
+        }
+
+        @Test
+        @DisplayName("HEARTBEAT raw bytes → decoded → handler receives AtlasFrame")
+        void testHeartbeatFromRawBytes() {
+            // "0020"(4) + "9999"(4) + "001"(3) + 9 spaces(null fields) + '\0'(1) = 21 bytes
+            byte[] frame = "00209999001         \0".getBytes(StandardCharsets.US_ASCII);
+
+            pipelineChannel.writeInbound(Unpooled.copiedBuffer(frame));
+
+            verify(deviceHandler).addResultFuture(
+                    AtlasCommandType.HEARTBEAT.getMid() + ":" + TEST_DEVICE_ID, true);
+        }
+
+        @Test
+        @DisplayName("CONNECT_ACK raw bytes → decoded → handler receives AtlasFrame")
+        void testConnectAckFromRawBytes() {
+            byte[] frame = "00200002001         \0".getBytes(StandardCharsets.US_ASCII);
+
+            pipelineChannel.writeInbound(Unpooled.copiedBuffer(frame));
+
+            verify(deviceHandler).addResultFuture(
+                    AtlasCommandType.CONNECT_ACK.getMid() + ":" + TEST_DEVICE_ID, true);
+        }
+
+        @Test
+        @DisplayName("Real production TIGHTEN_DATA frame → decoded → handler receives TighteningDataDTO")
+        void testTighteningDataFromRawBytes() {
+            // Shared fixture: "0419"=419 because the Atlas length field includes itself
+            byte[] frame = AtlasFrameSamples.TIGHTEN_DATA_FRAME_420.getBytes(StandardCharsets.US_ASCII);
+
+            pipelineChannel.writeInbound(Unpooled.copiedBuffer(frame));
+
+            verify(deviceHandler).handleTighteningData(any(TighteningDataDTO.class), any());
+        }
     }
 
     // ============== helper ==============

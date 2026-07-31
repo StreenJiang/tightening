@@ -27,10 +27,11 @@ class AtlasLengthDecoderTest {
     void decode_validAsciiLength_shouldExtractFrame() {
         EmbeddedChannel channel = newChannel(1024);
 
-        // LENGTH_FIELD_OFFSET=0, LENGTH_FIELD_LENGTH=4, LENGTH_ADJUSTMENT=1
-        // length field "0018" → unadjusted=18, adjusted=19
-        // total frame = 0 + 4 + 19 = 23 bytes
-        byte[] frame = "0018ABCDEFGHIJKLMNOPQR\0".getBytes(StandardCharsets.US_ASCII);
+        // Atlas protocol: length field includes itself. getUnadjustedFrameLength
+        // subtracts 4 to convert to Netty semantics.
+        // "0022" → raw=22, unadjusted=22-4=18, adjusted=18+1=19
+        // total frame = 0 + 4 + 18 + 1 = 23 bytes
+        byte[] frame = "0022ABCDEFGHIJKLMNOPQR\0".getBytes(StandardCharsets.US_ASCII);
         assertThat(frame).hasSize(23);
 
         channel.writeInbound(Unpooled.copiedBuffer(frame));
@@ -42,6 +43,23 @@ class AtlasLengthDecoderTest {
         byte[] actual = new byte[result.readableBytes()];
         result.readBytes(actual);
         assertThat(actual).containsExactly(frame);
+        result.release();
+        channel.finish();
+    }
+
+    @Test
+    void decode_heartbeatFrame_shouldExtractCorrectly() {
+        // Atlas protocol: length=20 includes the 4-byte length field, + \0 terminator
+        // getUnadjustedFrameLength subtracts 4 → 16, so frameLength = 0+4+16+1 = 21
+        EmbeddedChannel channel = newChannel(Integer.MAX_VALUE);
+        byte[] frame = "00209999001         \0".getBytes(StandardCharsets.US_ASCII);
+        assertThat(frame).hasSize(21);
+
+        channel.writeInbound(Unpooled.copiedBuffer(frame));
+
+        ByteBuf result = channel.readInbound();
+        assertThat(result).as("frame should be extracted by decoder").isNotNull();
+        assertThat(result.readableBytes()).isEqualTo(21);
         result.release();
         channel.finish();
     }
@@ -73,9 +91,10 @@ class AtlasLengthDecoderTest {
     void decode_zeroLength_shouldExtractFrame() {
         EmbeddedChannel channel = newChannel(1024);
 
-        // Length field "0000" → unadjusted=0, adjusted=1
-        // total frame = 0 + 4 + 1 = 5 bytes (just the length field + null terminator?)
-        byte[] frame = "0000\0".getBytes(StandardCharsets.US_ASCII);
+        // Atlas protocol: empty frame length = 4 (length field itself)
+        // "0004" → raw=4, unadjusted=4-4=0, adjusted=0+1=1
+        // total frame = 0 + 4 + 0 + 1 = 5 bytes
+        byte[] frame = "0004\0".getBytes(StandardCharsets.US_ASCII);
 
         channel.writeInbound(Unpooled.copiedBuffer(frame));
 

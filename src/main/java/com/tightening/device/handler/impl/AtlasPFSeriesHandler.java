@@ -7,6 +7,7 @@ import com.tightening.constant.atlas.AtlasCommandType;
 import com.tightening.constant.atlas.AtlasConstants;
 import com.tightening.device.handler.ToolHandler;
 import com.tightening.netty.protocol.codec.atlas.AtlasFrame;
+import com.tightening.netty.protocol.codec.atlas.AtlasFrameCodec;
 import com.tightening.netty.protocol.codec.atlas.AtlasLengthDecoder;
 import com.tightening.netty.protocol.handler.atlas.AtlasPFSeriesInBoundHandler;
 import com.tightening.netty.protocol.handler.atlas.AtlasPFSeriesInitHandler;
@@ -57,6 +58,7 @@ public class AtlasPFSeriesHandler extends ToolHandler {
                         AtlasConstants.LENGTH_FIELD_LENGTH,
                         AtlasConstants.LENGTH_ADJUSTMENT,
                         AtlasConstants.INIT_BYTES_TO_STRIP));
+                ch.pipeline().addLast(new AtlasFrameCodec());
                 ch.pipeline().addLast(new AtlasPFSeriesInitHandler(self));
                 ch.pipeline().addLast(new AtlasPFSeriesInBoundHandler((ToolHandler) self));
             }

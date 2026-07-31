@@ -19,7 +19,8 @@ public class AtlasLengthDecoder extends LengthFieldBasedFrameDecoder {
         buf.getBytes(offset, lenBytes);
         String lenStr = new String(lenBytes, StandardCharsets.US_ASCII);
         try {
-            return Long.parseLong(lenStr);
+            // Length field includes itself in Atlas protocol, subtract its width
+            return Long.parseLong(lenStr) - length;
         } catch (NumberFormatException e) {
             throw new CorruptedFrameException("Invalid length field: " + lenStr);
         }

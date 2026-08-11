@@ -48,7 +48,7 @@ public class TighteningDataDTO extends BaseDTO {
 
     private String timestamp;
 
-    private int cellId;
+    private int stationId;
     private int channelId;
     private String controllerName;
     private String vin;

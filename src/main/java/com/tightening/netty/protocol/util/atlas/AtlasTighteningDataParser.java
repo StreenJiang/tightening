@@ -18,7 +18,7 @@ public final class AtlasTighteningDataParser {
 
     private AtlasTighteningDataParser() {}
 
-    public static TighteningDataDTO parse(byte[] data, int revision) {
+    public static TighteningDataDTO parse(byte[] data, int revision, int stationId) {
         TighteningDataDTO result = switch (revision) {
             case 1 -> parseRev1(data);
             case 2 -> parseRev2(data);
@@ -32,6 +32,7 @@ public final class AtlasTighteningDataParser {
             default -> throw new IllegalArgumentException("Unsupported revision: " + revision);
         };
         result.setRevision(revision);
+        result.setStationId(stationId);
         return result;
     }
 
@@ -39,7 +40,6 @@ public final class AtlasTighteningDataParser {
 
     private static TighteningDataDTO parseRev1(byte[] data) {
         var d = new TighteningDataDTO();
-        d.setCellId(AtlasDataUtils.parseIntAtProtocolByte(data, 23, 4));
         d.setChannelId(AtlasDataUtils.parseIntAtProtocolByte(data, 29, 2));
         d.setControllerName(AtlasDataUtils.parseStringAtProtocolByte(data, 33, 25));
         d.setVin(AtlasDataUtils.parseStringAtProtocolByte(data, 60, 25));
@@ -67,7 +67,6 @@ public final class AtlasTighteningDataParser {
     // ==================== Rev 2+ shared helpers ====================
 
     private static void fillRev2Structured(TighteningDataDTO d, byte[] data) {
-        d.setCellId(AtlasDataUtils.parseIntAtProtocolByte(data, 23, 4));
         d.setChannelId(AtlasDataUtils.parseIntAtProtocolByte(data, 29, 2));
         d.setControllerName(AtlasDataUtils.parseStringAtProtocolByte(data, 33, 25));
         d.setVin(AtlasDataUtils.parseStringAtProtocolByte(data, 60, 25));
@@ -132,9 +131,9 @@ public final class AtlasTighteningDataParser {
         var d = new TighteningDataDTO();
         fillRev2Structured(d, data);
         Map<String, Object> extra = buildRev2Extra(data);
-        d.setParameterSetName(AtlasDataUtils.parseStringAtProtocolByte(data,388, 25));
-        d.setTorqueValuesUnit(AtlasDataUtils.parseIntAtProtocolByte(data,415, 1));
-        d.setResultType(AtlasDataUtils.parseIntAtProtocolByte(data,418, 2));
+        d.setParameterSetName(AtlasDataUtils.parseStringAtProtocolByte(data, 388, 25));
+        d.setTorqueValuesUnit(AtlasDataUtils.parseIntAtProtocolByte(data, 415, 1));
+        d.setResultType(AtlasDataUtils.parseIntAtProtocolByte(data, 418, 2));
         d.setExtraData(toJson(extra));
         return d;
     }
@@ -142,9 +141,9 @@ public final class AtlasTighteningDataParser {
     private static TighteningDataDTO parseRev4(byte[] data) {
         var d = parseRev3(data);
         Map<String, Object> extra = fromJson(d.getExtraData());
-        extra.put(AtlasExtraDataKeys.IDENTIFIER_RESULT_PART_2, AtlasDataUtils.parseStringAtProtocolByte(data,422, 25));
-        extra.put(AtlasExtraDataKeys.IDENTIFIER_RESULT_PART_3, AtlasDataUtils.parseStringAtProtocolByte(data,449, 25));
-        extra.put(AtlasExtraDataKeys.IDENTIFIER_RESULT_PART_4, AtlasDataUtils.parseStringAtProtocolByte(data,476, 25));
+        extra.put(AtlasExtraDataKeys.IDENTIFIER_RESULT_PART_2, AtlasDataUtils.parseStringAtProtocolByte(data, 422, 25));
+        extra.put(AtlasExtraDataKeys.IDENTIFIER_RESULT_PART_3, AtlasDataUtils.parseStringAtProtocolByte(data, 449, 25));
+        extra.put(AtlasExtraDataKeys.IDENTIFIER_RESULT_PART_4, AtlasDataUtils.parseStringAtProtocolByte(data, 476, 25));
         d.setExtraData(toJson(extra));
         return d;
     }
@@ -152,7 +151,7 @@ public final class AtlasTighteningDataParser {
     private static TighteningDataDTO parseRev5(byte[] data) {
         var d = parseRev4(data);
         Map<String, Object> extra = fromJson(d.getExtraData());
-        extra.put(AtlasExtraDataKeys.CUSTOMER_TIGHTENING_ERROR_CODE, AtlasDataUtils.parseStringAtProtocolByte(data,503, 4));
+        extra.put(AtlasExtraDataKeys.CUSTOMER_TIGHTENING_ERROR_CODE, AtlasDataUtils.parseStringAtProtocolByte(data, 503, 4));
         d.setExtraData(toJson(extra));
         return d;
     }
@@ -161,7 +160,7 @@ public final class AtlasTighteningDataParser {
         var d = parseRev5(data);
         Map<String, Object> extra = fromJson(d.getExtraData());
         extra.put(AtlasExtraDataKeys.PV_COMPENSATE_VALUE, parseTorque(data, 509));
-        extra.put(AtlasExtraDataKeys.TIGHTENING_ERROR_STATUS_2, AtlasDataUtils.parseStringAtProtocolByte(data,517, 10));
+        extra.put(AtlasExtraDataKeys.TIGHTENING_ERROR_STATUS_2, AtlasDataUtils.parseStringAtProtocolByte(data, 517, 10));
         d.setExtraData(toJson(extra));
         return d;
     }
@@ -169,8 +168,8 @@ public final class AtlasTighteningDataParser {
     private static TighteningDataDTO parseRev7(byte[] data) {
         var d = parseRev6(data);
         Map<String, Object> extra = fromJson(d.getExtraData());
-        extra.put(AtlasExtraDataKeys.COMPENSATED_ANGLE, AtlasDataUtils.parseIntAtProtocolByte(data,529, 7));
-        extra.put(AtlasExtraDataKeys.FINAL_ANGLE_DECIMAL, AtlasDataUtils.parseIntAtProtocolByte(data,538, 7));
+        extra.put(AtlasExtraDataKeys.COMPENSATED_ANGLE, AtlasDataUtils.parseIntAtProtocolByte(data, 529, 7));
+        extra.put(AtlasExtraDataKeys.FINAL_ANGLE_DECIMAL, AtlasDataUtils.parseIntAtProtocolByte(data, 538, 7));
         d.setExtraData(toJson(extra));
         return d;
     }
@@ -180,8 +179,8 @@ public final class AtlasTighteningDataParser {
     private static TighteningDataDTO parseRev998(byte[] data) {
         var d = parseRev6(data);
         Map<String, Object> extra = fromJson(d.getExtraData());
-        int totalStages = AtlasDataUtils.parseIntAtProtocolByte(data,529, 2);
-        int completedStages = AtlasDataUtils.parseIntAtProtocolByte(data,533, 2);
+        int totalStages = AtlasDataUtils.parseIntAtProtocolByte(data, 529, 2);
+        int completedStages = AtlasDataUtils.parseIntAtProtocolByte(data, 533, 2);
         extra.put(AtlasExtraDataKeys.TOTAL_STAGES, totalStages);
         extra.put(AtlasExtraDataKeys.COMPLETED_STAGES, completedStages);
 
@@ -190,7 +189,7 @@ public final class AtlasTighteningDataParser {
         for (int i = 0; i < completedStages; i++) {
             Map<String, Object> stage = new HashMap<>();
             stage.put("torque", parseTorque(data, offset));
-            stage.put("angle", AtlasDataUtils.parseIntAtProtocolByte(data,offset + 6, 5));
+            stage.put("angle", AtlasDataUtils.parseIntAtProtocolByte(data, offset + 6, 5));
             stages.add(stage);
             offset += 11;
         }
@@ -201,19 +200,19 @@ public final class AtlasTighteningDataParser {
 
     private static TighteningDataDTO parseRev999(byte[] data) {
         var d = new TighteningDataDTO();
-        d.setVin(AtlasDataUtils.parseStringAtProtocolByte(data,21, 25));
-        d.setJobId(AtlasDataUtils.parseIntAtProtocolByte(data,46, 2));
-        d.setParameterSet(AtlasDataUtils.parseIntAtProtocolByte(data,48, 3));
-        d.setBatchSize(AtlasDataUtils.parseIntAtProtocolByte(data,51, 4));
-        d.setBatchCounter(AtlasDataUtils.parseIntAtProtocolByte(data,55, 4));
-        d.setBatchStatus(AtlasDataUtils.parseIntAtProtocolByte(data,59, 1));
+        d.setVin(AtlasDataUtils.parseStringAtProtocolByte(data, 21, 25));
+        d.setJobId(AtlasDataUtils.parseIntAtProtocolByte(data, 46, 2));
+        d.setParameterSet(AtlasDataUtils.parseIntAtProtocolByte(data, 48, 3));
+        d.setBatchSize(AtlasDataUtils.parseIntAtProtocolByte(data, 51, 4));
+        d.setBatchCounter(AtlasDataUtils.parseIntAtProtocolByte(data, 55, 4));
+        d.setBatchStatus(AtlasDataUtils.parseIntAtProtocolByte(data, 59, 1));
         setTighteningStatus(d, data, 60);
         setTorqueStatus(d, data, 61);
         setAngleStatus(d, data, 62);
         d.setTorque(parseTorque(data, 63));
-        d.setAngle(AtlasDataUtils.parseIntAtProtocolByte(data,69, 5));
-        d.setTimestamp(AtlasDataUtils.parseStringAtProtocolByte(data,74, 19));
-        d.setTighteningId(AtlasDataUtils.parseLongAtProtocolByte(data,112, 10));
+        d.setAngle(AtlasDataUtils.parseIntAtProtocolByte(data, 69, 5));
+        d.setTimestamp(AtlasDataUtils.parseStringAtProtocolByte(data, 74, 19));
+        d.setTighteningId(AtlasDataUtils.parseLongAtProtocolByte(data, 112, 10));
         return d;
     }
 
@@ -224,28 +223,28 @@ public final class AtlasTighteningDataParser {
     }
 
     private static void setTorqueStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
-        AtlasTorqueStatus status = AtlasTorqueStatus.fromCode(AtlasDataUtils.parseIntAtProtocolByte(data,protocolByte, 1))
+        AtlasTorqueStatus status = AtlasTorqueStatus.fromCode(AtlasDataUtils.parseIntAtProtocolByte(data, protocolByte, 1))
                 .orElse(AtlasTorqueStatus.LOW);
         d.setTorqueStatus(status.getCode());
         d.setTorqueStatusName(status.name());
     }
 
     private static void setAngleStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
-        AtlasAngleStatus status = AtlasAngleStatus.fromCode(AtlasDataUtils.parseIntAtProtocolByte(data,protocolByte, 1))
+        AtlasAngleStatus status = AtlasAngleStatus.fromCode(AtlasDataUtils.parseIntAtProtocolByte(data, protocolByte, 1))
                 .orElse(AtlasAngleStatus.LOW);
         d.setAngleStatus(status.getCode());
         d.setAngleStatusName(status.name());
     }
 
     private static void setRundownAngleStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
-        AtlasAngleStatus status = AtlasAngleStatus.fromCode(AtlasDataUtils.parseIntAtProtocolByte(data,protocolByte, 1))
+        AtlasAngleStatus status = AtlasAngleStatus.fromCode(AtlasDataUtils.parseIntAtProtocolByte(data, protocolByte, 1))
                 .orElse(AtlasAngleStatus.LOW);
         d.setRundownAngleStatus(status.getCode());
         d.setRundownAngleStatusName(status.name());
     }
 
     private static void setTighteningStatus(TighteningDataDTO d, byte[] data, int protocolByte) {
-        int code = AtlasDataUtils.parseIntAtProtocolByte(data,protocolByte, 1);
+        int code = AtlasDataUtils.parseIntAtProtocolByte(data, protocolByte, 1);
         d.setTighteningStatus(code);
         TighteningStatus.fromCode(code).ifPresent(s -> d.setTighteningStatusName(s.name()));
     }

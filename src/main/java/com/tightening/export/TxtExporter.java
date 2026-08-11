@@ -58,7 +58,7 @@ public class TxtExporter implements Exporter {
                         "angleMinLimit", "angleMaxLimit", "angleFinalTarget", "angle",
                         "rundownAngleMinLimit", "rundownAngleMaxLimit", "rundownAngle",
                         "timestamp",
-                        "cellId", "channelId", "controllerName", "vin", "jobId",
+                        "stationId", "channelId", "controllerName", "vin", "jobId",
                         "batchSize", "batchCounter", "batchStatus",
                         "revision", "extraData"
                 };
@@ -120,7 +120,7 @@ public class TxtExporter implements Exporter {
                 csv(data.getRundownAngleMaxLimit()),
                 csv(data.getRundownAngle()),
                 csv(data.getTimestamp()),
-                csv(data.getCellId()),
+                csv(data.getStationId()),
                 csv(data.getChannelId()),
                 csv(data.getControllerName()),
                 csv(data.getVin()),

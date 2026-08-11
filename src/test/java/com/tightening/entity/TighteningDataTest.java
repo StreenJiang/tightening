@@ -23,7 +23,7 @@ class TighteningDataTest {
         original.setAngle(45.0);
         original.setTimestamp("2024-01-15 10:30:00");
         original.setParameterSetName("PSET-001");
-        original.setCellId(1);
+        original.setStationId(1);
         original.setChannelId(2);
 
         String json = mapper.writeValueAsString(original);

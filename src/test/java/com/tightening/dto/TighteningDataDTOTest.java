@@ -50,7 +50,7 @@ class TighteningDataDTOTest {
 
         original.setTimestamp("2024-01-15 10:30:00");
 
-        original.setCellId(1);
+        original.setStationId(1);
         original.setChannelId(2);
         original.setControllerName("Controller-01");
         original.setVin("VIN1234567890");

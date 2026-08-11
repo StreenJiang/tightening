@@ -61,7 +61,8 @@ public class AtlasPFSeriesInBoundHandler extends SimpleChannelInboundHandler<Atl
                     break;
                 case TIGHTEN_DATA:
                     TighteningDataDTO dto = AtlasTighteningDataParser.parse(
-                            msg.getData(), Objects.requireNonNullElse(msg.getRevision(), 0));
+                            msg.getData(), Objects.requireNonNullElse(msg.getRevision(), 0),
+                            Objects.requireNonNullElse(msg.getStationId(), 0));
                     deviceHandler.handleTighteningData(dto, ctx.channel());
                     break;
                 case CURVE_DATA:

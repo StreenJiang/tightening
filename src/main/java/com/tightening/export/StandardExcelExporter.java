@@ -62,7 +62,7 @@ public class StandardExcelExporter implements Exporter {
                         "angleMinLimit", "angleMaxLimit", "angleFinalTarget", "angle",
                         "rundownAngleMinLimit", "rundownAngleMaxLimit", "rundownAngle",
                         "timestamp",
-                        "cellId", "channelId", "controllerName", "vin", "jobId",
+                        "stationId", "channelId", "controllerName", "vin", "jobId",
                         "batchSize", "batchCounter", "batchStatus",
                         "revision", "extraData"
                 };
@@ -114,7 +114,7 @@ public class StandardExcelExporter implements Exporter {
                     setCell(row, c++, data.getRundownAngleMaxLimit());
                     setCell(row, c++, data.getRundownAngle());
                     setCell(row, c++, data.getTimestamp());
-                    setCell(row, c++, data.getCellId());
+                    setCell(row, c++, data.getStationId());
                     setCell(row, c++, data.getChannelId());
                     setCell(row, c++, data.getControllerName());
                     setCell(row, c++, data.getVin());

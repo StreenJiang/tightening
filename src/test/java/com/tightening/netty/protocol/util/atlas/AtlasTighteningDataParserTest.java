@@ -32,7 +32,7 @@ class AtlasTighteningDataParserTest {
         byte[] data = new byte[250];
         Arrays.fill(data, (byte) ' ');
 
-        writeAt(data, 23, "1");
+
         writeAt(data, 29, "1");
         writeAt(data, 33, "CONTROLLER-01");
         writeAt(data, 60, "VIN1234567890");
@@ -55,10 +55,10 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 219, "1");
         writeAt(data, 222, "1234567890");
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 1);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 1, 5);
 
         assertThat(d.getRevision()).isEqualTo(1);
-        assertThat(d.getCellId()).isEqualTo(1);
+        assertThat(d.getStationId()).isEqualTo(5);
         assertThat(d.getChannelId()).isEqualTo(1);
         assertThat(d.getControllerName()).isEqualTo("CONTROLLER-01");
         assertThat(d.getVin()).isEqualTo("VIN1234567890");
@@ -87,13 +87,13 @@ class AtlasTighteningDataParserTest {
     @Test
     void parse_unsupportedRevision_shouldThrow() {
         byte[] data = new byte[10];
-        assertThatThrownBy(() -> AtlasTighteningDataParser.parse(data, 0))
+        assertThatThrownBy(() -> AtlasTighteningDataParser.parse(data, 0, 1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("0");
-        assertThatThrownBy(() -> AtlasTighteningDataParser.parse(data, 8))
+        assertThatThrownBy(() -> AtlasTighteningDataParser.parse(data, 8, 1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("8");
-        assertThatThrownBy(() -> AtlasTighteningDataParser.parse(data, -1))
+        assertThatThrownBy(() -> AtlasTighteningDataParser.parse(data, -1, 1))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -102,9 +102,9 @@ class AtlasTighteningDataParserTest {
     @Test
     void parse_dataTooShort_shouldNotThrow() {
         byte[] data = new byte[10];
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 1);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 1, 1);
         assertThat(d).isNotNull();
-        assertThat(d.getCellId()).isZero();
+        assertThat(d.getStationId()).isEqualTo(1);
         assertThat(d.getRevision()).isEqualTo(1);
     }
 
@@ -116,7 +116,7 @@ class AtlasTighteningDataParserTest {
         Arrays.fill(data, (byte) ' ');
 
         // fillRev2Structured fields
-        writeAt(data, 23, "2");
+
         writeAt(data, 29, "3");
         writeAt(data, 33, "CTRL-ATLAS-02");
         writeAt(data, 60, "VIN-REV2-001");
@@ -164,10 +164,10 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 323, "00001");
         writeAt(data, 330, "SN-ATLAS-001");
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 2);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 2, 2);
 
         // Verify structured fields
-        assertThat(d.getCellId()).isEqualTo(2);
+        assertThat(d.getStationId()).isEqualTo(2);
         assertThat(d.getChannelId()).isEqualTo(3);
         assertThat(d.getControllerName()).isEqualTo("CTRL-ATLAS-02");
         assertThat(d.getVin()).isEqualTo("VIN-REV2-001");
@@ -221,7 +221,7 @@ class AtlasTighteningDataParserTest {
         Arrays.fill(data, (byte) ' ');
 
         // Fill rev2 structured + extra fields (same as rev2 test)
-        writeAt(data, 23, "2");
+
         writeAt(data, 29, "3");
         writeAt(data, 33, "CTRL-ATLAS-03");
         writeAt(data, 60, "VIN-REV3-001");
@@ -272,7 +272,7 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 415, "1");
         writeAt(data, 418, "01");
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 3);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 3, 3);
 
         assertThat(d.getParameterSetName()).isEqualTo("PARAM-SET-005");
         assertThat(d.getTorqueValuesUnit()).isEqualTo(1);
@@ -294,7 +294,7 @@ class AtlasTighteningDataParserTest {
         Arrays.fill(data, (byte) ' ');
 
         // Fill rev2 structured + extra
-        writeAt(data, 23, "7");
+
         writeAt(data, 29, "1");
         writeAt(data, 33, "CTRL-ATLAS-07");
         writeAt(data, 60, "VIN-REV7-001");
@@ -361,7 +361,7 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 529, "0000123");
         writeAt(data, 538, "0000456");
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 7);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 7, 7);
 
         assertThat(d.getRevision()).isEqualTo(7);
 
@@ -385,7 +385,7 @@ class AtlasTighteningDataParserTest {
         Arrays.fill(data, (byte) ' ');
 
         // Fill rev2 structured + extra (minimal)
-        writeAt(data, 23, "1");
+
         writeAt(data, 29, "1");
         writeAt(data, 33, "CTRL-998");
         writeAt(data, 60, "VIN-998");
@@ -458,7 +458,7 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 548, "001500"); // torque = 15.0
         writeAt(data, 554, "00090");  // angle = 90
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 998);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 998, 1);
 
         assertThat(d.getRevision()).isEqualTo(998);
 
@@ -497,7 +497,7 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 74, "2025-12-01:08:15:30");
         writeAt(data, 112, "5555555555");
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 999);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 999, 1);
 
         assertThat(d.getRevision()).isEqualTo(999);
         assertThat(d.getVin()).isEqualTo("VIN-REV999-001");
@@ -545,7 +545,7 @@ class AtlasTighteningDataParserTest {
         writeAt(data, 219, "1");
         writeAt(data, 222, "1234567890");
 
-        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 1);
+        TighteningDataDTO d = AtlasTighteningDataParser.parse(data, 1, 1);
         // Both fallback to LOW (0)
         assertThat(d.getTorqueStatus()).isZero();
         assertThat(d.getAngleStatus()).isZero();
